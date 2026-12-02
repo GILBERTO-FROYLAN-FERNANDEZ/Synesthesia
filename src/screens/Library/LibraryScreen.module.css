@@ -142,3 +142,72 @@
     gap: var(--space-5) var(--space-3);
   }
 }
+
+.presetLink {
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-md);
+}
+
+.presetLink:hover h3 {
+  text-decoration: underline;
+}
+
+.presetCardActions {
+  align-self: flex-end;
+}
+
+.presetThumbnail {
+  --stroke: color-mix(in srgb, var(--color-water) 60%, transparent);
+  --faint-stroke: color-mix(in srgb, var(--color-water) 24%, transparent);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+  background-color: var(--color-deep);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-silt) 35%, transparent);
+}
+
+.presetThumbnail[data-mapping='signature'] {
+  background-image:
+    radial-gradient(ellipse at 35% 52%, var(--faint-stroke), transparent 48%),
+    radial-gradient(ellipse at 64% 58%, var(--stroke), transparent 32%),
+    radial-gradient(
+      ellipse at 66% 35%,
+      color-mix(in srgb, var(--color-honey) 45%, transparent),
+      transparent 32%
+    );
+}
+
+.presetThumbnail[data-mapping='ripples'] {
+  background-image: repeating-radial-gradient(
+    circle at 54% 57%,
+    transparent 0 10px,
+    var(--stroke) 11px,
+    transparent 13px 19px
+  );
+}
+
+.presetThumbnail[data-mapping='wake'],
+.presetThumbnail[data-mapping='displacement'] {
+  background-image: repeating-radial-gradient(
+    ellipse at 18% 120%,
+    transparent 0 11px,
+    var(--stroke) 16px,
+    transparent 27px 36px
+  );
+}
+
+.presetThumbnail[data-mapping='lines'],
+.presetThumbnail[data-mapping='sampled-displacement'] {
+  background-image: repeating-radial-gradient(
+    ellipse at 18% 120%,
+    transparent 0 20px,
+    var(--stroke) 21px,
+    transparent 23px 32px
+  );
+}
+
+.presetThumbnail[data-mapping='displacement'],
+.presetThumbnail[data-mapping='sampled-displacement'] {
+  background-color: var(--color-basin-raised);
+  --stroke: color-mix(in srgb, var(--color-honey) 55%, transparent);
+}

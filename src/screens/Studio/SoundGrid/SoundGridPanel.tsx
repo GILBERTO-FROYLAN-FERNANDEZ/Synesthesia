@@ -18,6 +18,7 @@ import type { SoundGridControls } from './useSoundGrid';
 export interface SoundGridPanelProps {
   grid: SoundGridControls;
   disabled?: boolean;
+  recorded?: boolean;
 }
 
 const SIZE_LABELS = GRID_SIZES.map(({ cols, rows }) => `${cols} × ${rows}`);
@@ -28,7 +29,7 @@ const MODE_DESCRIPTIONS = {
 } as const;
 
 /** Controls for the sound grid: on/off, grid size, how zones play, tone, scale and key. */
-export function SoundGridPanel({ grid, disabled = false }: SoundGridPanelProps) {
+export function SoundGridPanel({ grid, disabled = false, recorded = false }: SoundGridPanelProps) {
   const { settings, setSettings } = grid;
   return (
     <section className={styles.panel} aria-labelledby="sound-grid-title">
@@ -36,7 +37,9 @@ export function SoundGridPanel({ grid, disabled = false }: SoundGridPanelProps) 
         Sound grid
       </h2>
       <p className={styles.hint}>
-        Each part of the camera frame plays its own note. Move in a zone to play it.
+        {recorded
+          ? 'Motion in each zone plays a different note.'
+          : 'Each part of the camera frame plays its own note. Move in a zone to play it.'}
       </p>
       <Toggle
         label="Show the grid"
@@ -44,16 +47,22 @@ export function SoundGridPanel({ grid, disabled = false }: SoundGridPanelProps) 
         accent="water"
         disabled={disabled}
         onChange={grid.setShown}
-        description="Shows the grid in the top-right corner, in place of the camera preview."
+        description={
+          recorded
+            ? 'Shows the grid in the top-right corner.'
+            : 'Shows the grid in the top-right corner, in place of the camera preview.'
+        }
       />
-      <Toggle
-        label="Show the camera"
-        checked={grid.showCamera}
-        accent="water"
-        disabled={disabled || !grid.shown}
-        onChange={grid.setShowCamera}
-        description="Your camera under the grid. Off shows the grid alone."
-      />
+      {!recorded && (
+        <Toggle
+          label="Show the camera"
+          checked={grid.showCamera}
+          accent="water"
+          disabled={disabled || !grid.shown}
+          onChange={grid.setShowCamera}
+          description="Your camera under the grid. Off shows the grid alone."
+        />
+      )}
       <Toggle
         label="Play the grid"
         checked={grid.sounding}

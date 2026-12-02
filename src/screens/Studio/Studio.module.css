@@ -598,3 +598,25 @@
     flex-wrap: wrap;
   }
 }
+
+.presetFields {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.presetFields input,
+.presetFields select {
+  width: 100%;
+  min-height: var(--hit-min);
+  padding-inline: var(--space-2);
+  color: var(--color-mist);
+  background: var(--color-basin-raised);
+  border: 1px solid var(--color-silt);
+  border-radius: 0.35rem;
+}
+
+.motionSource {
+  display: grid;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+}

@@ -33,6 +33,7 @@
  */
 import { clamp01, percentile } from '../lib/math';
 import { decodeField } from './fieldCodec';
+import { applySoftThreshold } from './noiseFloor';
 import {
   DEFAULT_SAMPLER_CONFIG,
   FEATURE_NAMES,
@@ -201,6 +202,7 @@ interface Track {
 export function createSampler(
   signature: KineticSignature,
   initial: Partial<SamplerConfig> = {},
+  playbackNoiseFloor?: () => number,
 ): SignatureSampler {
   const frameCount = signature.frameCount;
   const fps = signature.frameRate;
@@ -416,6 +418,12 @@ export function createSampler(
       for (let j = 0; j < stride; j++) {
         const a = src[base0 + j];
         out[j] = (a + (src[base1 + j] - a) * k) * gain;
+      }
+
+      // Saved signatures already contain the extraction threshold. Only filter further.
+      const floor = playbackNoiseFloor?.();
+      if (floor !== undefined && floor > signature.extraction.noiseFloor) {
+        applySoftThreshold(out, floor);
       }
 
       for (let q = 0; q < FEATURE_COUNT; q++) {

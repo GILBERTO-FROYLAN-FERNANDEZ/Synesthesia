@@ -1,8 +1,12 @@
 import { mappingForVisual } from '../../materials/visual/movement';
 import { valuesAfterMaterialSwitch } from '../../engine/propertyModel';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
-import { DEFAULT_RENDER_SETTINGS, type Composition } from '../../engine/composition';
+import {
+  DEFAULT_RENDER_SETTINGS,
+  defaultTimeline,
+  type Composition,
+} from '../../engine/composition';
 import { createComposition } from '../../engine/compositionFactory';
 import { baselineValues } from '../../materials/properties';
 import {
@@ -29,6 +33,10 @@ import gridStyles from './SoundGrid/SoundGrid.module.css';
 import { SoundGridCamera } from './SoundGrid/SoundGridCamera';
 import { SoundGridPanel } from './SoundGrid/SoundGridPanel';
 import { useSoundGrid } from './SoundGrid/useSoundGrid';
+import { MotionPresetsPanel } from './MotionPresetsPanel';
+import { PresetMotionSource } from './PresetMotionSource';
+import type { MotionPreset } from '../../library/motionPresets';
+import type { KineticSignature } from '../../signature/types';
 
 function initialComposition(): Composition {
   const composition = createComposition({
@@ -44,11 +52,24 @@ function initialComposition(): Composition {
   return { ...composition, mute: { ...composition.mute, sound: true } };
 }
 
-export function LiveStudioScreen() {
-  const [initial] = useState(initialComposition);
-  const [composition, setComposition] = useState(initial);
-  const [sensitivity, setSensitivity] = useState(0.5);
-  const noiseFloor = useRef(floorFromSensitivity(0.5));
+export function LiveStudioScreen({ preset }: { preset?: MotionPreset } = {}) {
+  const [composition, setComposition] = useState(() => {
+    const initial = initialComposition();
+    return preset ? { ...initial, visual: preset.settings.visual } : initial;
+  });
+  const [sensitivity, setSensitivity] = useState(preset?.settings.sensitivity ?? 0.5);
+  const noiseFloor = useRef(floorFromSensitivity(sensitivity));
+  const [recording, setRecording] = useState<KineticSignature | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const recordedTimeline = useMemo(
+    () => (recording ? { ...defaultTimeline(recording.preferredSpeed), tailSec: 0 } : null),
+    [recording],
+  );
+  const runtimeComposition = useMemo(
+    () => (recordedTimeline ? { ...composition, timeline: recordedTimeline } : composition),
+    [composition, recordedTimeline],
+  );
+  const getRuntimeComposition = useEffectEvent(() => runtimeComposition);
   const [status, setStatus] = useState('Opening the camera…');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [picture, setPicture] = useState<PictureProblem | null>(null);
@@ -56,23 +77,29 @@ export function LiveStudioScreen() {
   const hostRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const runtimeRef = useRef<StudioRuntime | null>(null);
-  const grid = useSoundGrid();
+  const grid = useSoundGrid(preset?.settings.soundGrid);
   const gridEngine = grid.engine;
 
   useEffect(() => {
     const host = hostRef.current;
     const video = videoRef.current;
-    if (!host || !video) return;
+    if (!host || (!recording && !video)) return;
 
     const source = createLiveSampler();
     const runtime = new StudioRuntime({
       host,
-      liveSampler: source.sampler,
-      composition: initial,
+      ...(recording
+        ? { signature: recording, playbackNoiseFloor: () => noiseFloor.current }
+        : { liveSampler: source.sampler }),
+      composition: getRuntimeComposition(),
       quality: FALLBACK_QUALITY,
-      loop: false,
+      loop: recording !== null,
+      sound: recording ? false : undefined,
       events: {
-        transport() {},
+        transport(state) {
+          if (recording) setPlaying(state.playing);
+        },
+        motion: recording ? (frame) => gridEngine.update(frame) : undefined,
         timeline() {},
         picture: setPicture,
         sound: setSound,
@@ -132,40 +159,58 @@ export function LiveStudioScreen() {
       }
     }
 
-    queueMicrotask(() => void startCamera(video));
+    if (!recording && video) queueMicrotask(() => void startCamera(video));
     return () => {
       cancelled = true;
       stopTracking?.();
       stream?.getTracks().forEach((track) => track.stop());
-      video.srcObject = null;
+      if (video) video.srcObject = null;
       runtimeRef.current = null;
       runtime.dispose();
     };
-  }, [initial, gridEngine]);
+  }, [recording, gridEngine]);
 
   useEffect(() => {
-    runtimeRef.current?.setComposition(composition);
-  }, [composition]);
+    runtimeRef.current?.setComposition(runtimeComposition);
+  }, [runtimeComposition]);
+
+  function updateSensitivity(value: number) {
+    noiseFloor.current = floorFromSensitivity(value);
+    setSensitivity(value);
+  }
 
   return (
     <section className={`${styles.studio} ${styles.liveStudio}`} aria-labelledby="live-title">
       <div className={`${styles.grid} ${styles.liveGrid}`}>
         <header className={styles.header}>
-          <h1 id="live-title">Live Motion</h1>
-          <p role="status">{cameraError ? 'Offline' : status}</p>
-          <Button onClick={() => navigate('/prepare')}>Back to Prepare</Button>
+          <h1 id="live-title">{preset?.name ?? 'Live Motion'}</h1>
+          <p role="status">{recording ? 'Recorded motion' : cameraError ? 'Offline' : status}</p>
+          {recording && (
+            <Button onClick={() => runtimeRef.current?.togglePlay()}>
+              {playing ? 'Pause' : 'Play'}
+            </Button>
+          )}
+          <Button onClick={() => navigate(preset ? '/' : '/prepare')}>
+            {preset ? 'Back to Library' : 'Back to Prepare'}
+          </Button>
         </header>
         <div className={styles.stage}>
           <div ref={hostRef} className={styles.canvasHost} />
-          <video
-            ref={videoRef}
-            muted
-            playsInline
-            className={`${styles.liveCamera} ${grid.shown ? gridStyles.previewBehindGrid : ''}`}
-            aria-label="Webcam preview"
-          />
+          {!recording && (
+            <video
+              ref={videoRef}
+              muted
+              playsInline
+              className={`${styles.liveCamera} ${grid.shown ? gridStyles.previewBehindGrid : ''}`}
+              aria-label="Webcam preview"
+            />
+          )}
           {grid.shown ? (
-            <SoundGridCamera engine={gridEngine} source={videoRef} showCamera={grid.showCamera} />
+            <SoundGridCamera
+              engine={gridEngine}
+              source={videoRef}
+              showCamera={!recording && grid.showCamera}
+            />
           ) : null}
           {cameraError || picture ? (
             <p className={styles.pictureProblem} role="alert">
@@ -173,22 +218,42 @@ export function LiveStudioScreen() {
             </p>
           ) : null}
         </div>
-        <aside className={styles.panel} aria-label="Live controls">
+        <aside
+          className={styles.panel}
+          aria-label={recording ? 'Recorded motion controls' : 'Live controls'}
+        >
+          {preset && (
+            <PresetMotionSource
+              recording={recording}
+              onChange={(next) => {
+                if (next === recording) return;
+                setCameraError(null);
+                setPicture(null);
+                setStatus('Opening the camera…');
+                setRecording(next);
+              }}
+            />
+          )}
           <Slider
             label="Sensitivity"
             value={sensitivity}
             baseline={0.5}
             format={formatSensitivity}
             showValue
-            description="Higher picks up smaller, slower movements."
+            description={
+              recording
+                ? 'Higher keeps more of the smaller movements in this recording.'
+                : 'Higher picks up smaller, slower movements.'
+            }
             disabled={cameraError !== null}
-            onChange={(value) => {
-              noiseFloor.current = floorFromSensitivity(value);
-              setSensitivity(value);
-            }}
+            onChange={updateSensitivity}
           />
           {/* Live Motion's sound is the sound grid; the sound materials stay muted here. */}
-          <SoundGridPanel grid={grid} disabled={cameraError !== null} />
+          <SoundGridPanel
+            grid={grid}
+            disabled={cameraError !== null}
+            recorded={recording !== null}
+          />
           {sound && !composition.mute.sound ? <p role="status">Sound is unavailable.</p> : null}
           <section className={styles.section} aria-label="Visual mapping">
             <h2 className={styles.sectionTitle}>Mapping</h2>
@@ -325,6 +390,16 @@ export function LiveStudioScreen() {
               </div>
             );
           })}
+          <MotionPresetsPanel
+            settings={{ visual: composition.visual, soundGrid: grid.settings, sensitivity }}
+            onApply={(settings) => {
+              if (!getVisualMaterial(settings.visual.materialId)) return false;
+              setComposition((current) => ({ ...current, visual: settings.visual }));
+              grid.setSettings(settings.soundGrid);
+              updateSensitivity(settings.sensitivity);
+              return true;
+            }}
+          />
         </aside>
       </div>
     </section>

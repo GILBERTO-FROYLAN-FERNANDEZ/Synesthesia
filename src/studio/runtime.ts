@@ -38,7 +38,7 @@ import { getVisualContext, releaseVisualContext } from '../materials/visual/shar
 import { renderOffscreen } from '../perf/offscreenRender';
 import { samplerConfigFor } from '../render/timeline';
 import { createSampler } from '../signature/sampler';
-import type { KineticSignature, SignatureSampler } from '../signature/types';
+import type { KineticSignature, SignatureFrame, SignatureSampler } from '../signature/types';
 import { WallClock, type PlaybackClock } from './clock';
 import { backingSize, fitAspect, type Box } from './layout';
 import { StudioSound, type SoundProblem } from './sound';
@@ -80,6 +80,7 @@ export interface RuntimeEvents {
   timeline(info: RuntimeTimeline): void;
   picture(problem: PictureProblem | null): void;
   sound(problem: SoundProblem | null): void;
+  motion?(frame: SignatureFrame): void;
 }
 
 interface RuntimeOptions {
@@ -94,7 +95,10 @@ interface RuntimeOptions {
 }
 
 export type StudioRuntimeOptions = RuntimeOptions &
-  ({ signature: KineticSignature; liveSampler?: never } | { liveSampler: SignatureSampler });
+  (
+    | { signature: KineticSignature; liveSampler?: never; playbackNoiseFloor?: () => number }
+    | { liveSampler: SignatureSampler }
+  );
 
 /** Something laid over the wake that follows the playhead (the clip layer, ./clipLayer.ts). */
 export interface StageOverlay {
@@ -172,7 +176,11 @@ export class StudioRuntime {
     this.live = options.liveSampler !== undefined;
     this.sampler =
       options.liveSampler ??
-      createSampler(options.signature, samplerConfigFor(options.composition.timeline));
+      createSampler(
+        options.signature,
+        samplerConfigFor(options.composition.timeline),
+        options.playbackNoiseFloor,
+      );
     this.wallClock = new WallClock({
       duration: () => this.sampler.duration,
       onEnded: () => this.wake(),
@@ -505,6 +513,7 @@ export class StudioRuntime {
     const t = this.seekHold.apply(this.clock.now(ts), ts);
     this.advance(t, ts, interval);
     this.overlay?.sync(t, this.clock.playing);
+    if (this.clock.playing && this.events.motion) this.events.motion(this.sampler.sample(t));
     this.emitTransport(ts, false, t);
     if (this.clock.playing || this.seeking || (this.needsDraw && this.runner !== null)) {
       this.raf = requestAnimationFrame(this.frame);
