@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useStudioStore } from '../../state/studioStore';
+import { useMotionControls } from './MotionControls';
 import { RenderDialog } from './render/RenderDialog';
 import styles from './Studio.module.css';
 import { StudioHeader } from './StudioHeader';
@@ -20,6 +21,7 @@ export function StudioWorkspace() {
   const renderOpen = useStudioStore((s) => s.renderOpen);
   const composition = useStudioStore((s) => s.composition);
   const signature = useStudioStore((s) => s.signature);
+  const motion = useMotionControls();
   const stageRef = useRef<HTMLDivElement>(null);
   useStudioKeyboard();
   usePresentationMode(stageRef);
@@ -28,9 +30,9 @@ export function StudioWorkspace() {
     <div className={`${styles.studio} ${presentation ? styles.presenting : ''}`}>
       <div className={styles.grid}>
         {presentation ? null : <StudioHeader />}
-        <StudioStage ref={stageRef} />
+        <StudioStage ref={stageRef} motion={motion} />
         {presentation ? null : <StudioNotices />}
-        {presentation ? null : <StudioPanel />}
+        {presentation ? null : <StudioPanel motion={motion} />}
         {presentation ? null : <StudioTransport />}
       </div>
       {renderOpen && composition && signature ? (

@@ -5,7 +5,7 @@ import styles from './SoundGrid.module.css';
 export interface SoundGridCameraProps {
   engine: SoundGridEngine;
   /** The screen's own camera preview; its stream is shown again here, larger, under the grid. */
-  source: RefObject<HTMLVideoElement | null>;
+  source?: RefObject<HTMLVideoElement | null>;
   /** Show the camera image under the grid (off: just the grid). Default true. */
   showCamera?: boolean;
   /** Show the camera as a mirror, like the screen's preview and the tracker. Default true. */
@@ -48,7 +48,7 @@ export function SoundGridCamera({
 
   // Mirror the source preview's stream once it has one.
   useEffect(() => {
-    const preview = source.current;
+    const preview = source?.current;
     const own = videoRef.current;
     if (!preview || !own || !showCamera) return;
     const attach = () => {

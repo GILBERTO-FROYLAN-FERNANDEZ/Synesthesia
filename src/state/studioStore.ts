@@ -10,7 +10,12 @@ import { visualIdForMapping } from '../materials/registry';
 import { create } from 'zustand';
 import { navigate } from '../app/router';
 import { drawByChance } from '../chance/draw';
-import { timelineDuration, type Composition, type CompositionStatus } from '../engine/composition';
+import {
+  timelineDuration,
+  type Composition,
+  type CompositionStatus,
+  type MaterialSettings,
+} from '../engine/composition';
 import { materialVersionChanges } from '../engine/compositionFactory';
 import { UndoHistory } from '../engine/history';
 import type { SnapshotSlot, Snapshots } from '../engine/snapshots';
@@ -210,6 +215,7 @@ export interface StudioState {
   setProperty: (field: Field, id: string, value: number, gesture: Gesture) => void;
   setMaterial: (field: Field, materialId: string) => void;
   setVisualMapping: (mapping: VisualMapping) => void;
+  applyPresetVisual: (visual: MaterialSettings) => void;
   setLinked: (linked: boolean) => void;
   setTimeline: (patch: Partial<Composition['timeline']>, gesture?: Gesture) => void;
   setSeed: (seed: number) => void;
@@ -660,6 +666,16 @@ export const useStudioStore = create<StudioState>()((set, get) => {
       commit(
         id !== state.visual.materialId && meta
           ? switchMaterial(next, 'visual', meta, registryCatalog)
+          : next,
+      );
+    },
+    applyPresetVisual: (visual) => {
+      const state = present();
+      if (!state) return;
+      const next = { ...state, visual, chance: null };
+      commit(
+        state.linked
+          ? editLinked({ ...next, linked: false }, true, defsOf(next, registryCatalog))
           : next,
       );
     },

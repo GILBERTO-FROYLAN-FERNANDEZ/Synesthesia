@@ -136,6 +136,39 @@ test('personal motion presets restore Live controls after a reload', async ({ pa
   await page.getByRole('button', { name: 'Import file', exact: true }).click();
   await (await fileChooser).setFiles('public/samples/sample-wink.sig.json');
   await expect(page.getByRole('heading', { name: 'Signatures', exact: true })).toBeVisible();
+  await page
+    .getByRole('list', { name: 'Signatures' })
+    .getByRole('button', { name: /^Start a composition from / })
+    .click();
+  const recordedControls = page.getByRole('complementary', { name: 'Composition controls' });
+  await expect(recordedControls.getByRole('heading', { level: 2 })).toContainText([
+    'Sound grid',
+    'Mapping',
+    'My Presets',
+  ]);
+  await expect(recordedControls.getByRole('switch', { name: 'Linked' })).toHaveCount(0);
+  await expect(recordedControls.getByRole('textbox', { name: 'Notes' })).toHaveCount(0);
+  const recordedPresets = recordedControls.getByRole('region', { name: 'My Presets' });
+  await recordedPresets.getByLabel('Saved preset').selectOption({ label: 'Ripple strikes' });
+  await recordedPresets.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(
+    recordedControls.getByRole('radio', { name: 'Ripples', exact: true }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await expect(
+    recordedControls.getByRole('radio', { name: 'Strike', exact: true }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await expect(recordedControls.getByRole('slider', { name: 'Sensitivity' })).toHaveAttribute(
+    'aria-valuenow',
+    savedSensitivity!,
+  );
+  await recordedControls.getByRole('switch', { name: 'Show the grid' }).check();
+  await expect(page.getByRole('img', { name: /^Sound grid, / })).toBeVisible();
+  await recordedPresets.getByRole('button', { name: 'Save New Preset' }).click();
+  const recordedSave = page.getByRole('dialog', { name: 'Save Preset' });
+  await recordedSave.getByLabel('Preset name').fill('Recorded ripples');
+  await recordedSave.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(recordedPresets.getByRole('status')).toHaveText('Saved “Recorded ripples”.');
+  await page.goto('./#/');
   await card.getByRole('link', { name: /Ripple strikes/ }).click();
   await expect(page.getByRole('heading', { name: 'Ripple strikes' })).toBeVisible();
   const source = page.getByLabel('Motion source');
@@ -178,5 +211,6 @@ test('personal motion presets restore Live controls after a reload', async ({ pa
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(renamedCard).toHaveCount(0);
   await page.reload();
-  await expect(libraryPresets.getByText('Use Save New Preset', { exact: false })).toBeVisible();
+  await expect(libraryPresets.getByRole('heading', { name: 'Recorded ripples' })).toBeVisible();
+  await expect(renamedCard).toHaveCount(0);
 });

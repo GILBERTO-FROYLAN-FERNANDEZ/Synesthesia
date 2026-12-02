@@ -11,6 +11,8 @@ import { measureThisComputer } from '../../studio/measure';
 import { FALLBACK_QUALITY } from '../../studio/quality';
 import { StudioRuntime, type PictureProblem } from '../../studio/runtime';
 import { CloseIcon } from '../../ui/icons';
+import type { MotionControlState } from './MotionControls';
+import { SoundGridCamera } from './SoundGrid/SoundGridCamera';
 import styles from './Studio.module.css';
 
 /** Hide the pointer after this long without movement in presentation mode. */
@@ -59,7 +61,15 @@ function clipView(composition: Composition, opacity: number): ClipLayerView {
  * computer for "Automatic" preview quality. While the Clip slider is up, the clip lies over
  * the canvas (SPEC 6.3 "Clip layer"); at 0 there is no clip here at all.
  */
-export function StudioStage({ ref }: { ref?: Ref<HTMLDivElement> }) {
+export function StudioStage({
+  ref,
+  motion,
+}: {
+  ref?: Ref<HTMLDivElement>;
+  motion: MotionControlState;
+}) {
+  const { grid, noiseFloor } = motion;
+  const gridEngine = grid.engine;
   const hostRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<StudioRuntime | null>(null);
   const clipLayerRef = useRef<ClipLayer | null>(null);
@@ -104,7 +114,9 @@ export function StudioStage({ ref }: { ref?: Ref<HTMLDivElement> }) {
       composition: state.composition,
       quality: state.quality,
       loop: state.loop,
-      events: state.runtimeEvents,
+      sound: false,
+      playbackNoiseFloor: () => noiseFloor.current,
+      events: { ...state.runtimeEvents, motion: (frame) => gridEngine.update(frame) },
     });
     runtimeRef.current = runtime;
     const controller: TransportController = {
@@ -122,7 +134,7 @@ export function StudioStage({ ref }: { ref?: Ref<HTMLDivElement> }) {
       runtime.dispose();
       runtimeRef.current = null;
     };
-  }, [measuring, session]);
+  }, [measuring, session, gridEngine, noiseFloor]);
 
   useEffect(() => {
     if (quality) runtimeRef.current?.setQuality(quality);
@@ -202,6 +214,7 @@ export function StudioStage({ ref }: { ref?: Ref<HTMLDivElement> }) {
   return (
     <div ref={ref} className={classes} style={aspect}>
       <div ref={hostRef} className={styles.canvasHost} />
+      {grid.shown && !presentation && <SoundGridCamera engine={gridEngine} showCamera={false} />}
       {presentation ? (
         <button
           type="button"
