@@ -88,11 +88,11 @@ async function initializeModel(): Promise<PoseLandmarkerInstance> {
  */
 function createMasksFromLandmarks(res: PoseLandmarkerResult): Uint8Array<ArrayBufferLike>[] {
     const segmentation_masks = res.segmentationMasks;
-    if (!segmentation_masks || segmentation_masks.length === 0) {
+    if (!segmentation_masks) {
         throw new Error("Segmentation masks not available");
     }
     const landmarks = res.landmarks;
-    if (!landmarks || landmarks.length === 0) {
+    if (!landmarks) {
         throw new Error("Landmarks not available");
     }
 
