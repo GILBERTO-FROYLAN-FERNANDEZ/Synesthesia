@@ -1,3 +1,5 @@
+import { mappingForVisual } from '../../materials/visual/movement';
+import { valuesAfterMaterialSwitch } from '../../engine/propertyModel';
 import { useEffect, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { DEFAULT_RENDER_SETTINGS, type Composition } from '../../engine/composition';
@@ -10,6 +12,7 @@ import {
   getVisualMaterial,
   listSoundMaterials,
   listVisualMaterials,
+  visualIdForMapping,
 } from '../../materials/registry';
 import { createLiveSampler, trackLiveVideo } from '../../signature/live';
 import { FALLBACK_QUALITY } from '../../studio/quality';
@@ -17,9 +20,15 @@ import { StudioRuntime, type PictureProblem, type SoundProblem } from '../../stu
 import { Button } from '../../ui/Button';
 import { MaterialPicker } from '../../ui/MaterialPicker';
 import { PropertyPanel } from '../../ui/PropertyPanel';
+import { VisualMappingControl } from './VisualMappingControl';
+import { visualMappingProperties } from '../../materials/visual/lines/properties';
 import { Slider } from '../../ui/Slider';
 import { floorFromSensitivity, formatSensitivity } from '../Prepare/sensitivity';
 import styles from './Studio.module.css';
+import gridStyles from './SoundGrid/SoundGrid.module.css';
+import { SoundGridCamera } from './SoundGrid/SoundGridCamera';
+import { SoundGridPanel } from './SoundGrid/SoundGridPanel';
+import { useSoundGrid } from './SoundGrid/useSoundGrid';
 
 function initialComposition(): Composition {
   const composition = createComposition({
@@ -47,6 +56,8 @@ export function LiveStudioScreen() {
   const hostRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const runtimeRef = useRef<StudioRuntime | null>(null);
+  const grid = useSoundGrid();
+  const gridEngine = grid.engine;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -108,6 +119,7 @@ export function LiveStudioScreen() {
           () => noiseFloor.current,
           (frame, onset) => {
             source.update(frame, runtime.position, onset);
+            gridEngine.update(frame);
             if (!receivedMotion) {
               receivedMotion = true;
               setStatus('Live');
@@ -129,7 +141,7 @@ export function LiveStudioScreen() {
       runtimeRef.current = null;
       runtime.dispose();
     };
-  }, [initial]);
+  }, [initial, gridEngine]);
 
   useEffect(() => {
     runtimeRef.current?.setComposition(composition);
@@ -149,9 +161,12 @@ export function LiveStudioScreen() {
             ref={videoRef}
             muted
             playsInline
-            className={styles.liveCamera}
+            className={`${styles.liveCamera} ${grid.shown ? gridStyles.previewBehindGrid : ''}`}
             aria-label="Webcam preview"
           />
+          {grid.shown ? (
+            <SoundGridCamera engine={gridEngine} source={videoRef} showCamera={grid.showCamera} />
+          ) : null}
           {cameraError || picture ? (
             <p className={styles.pictureProblem} role="alert">
               {cameraError ?? 'Could not show this visual. Try choosing another material.'}
@@ -172,29 +187,86 @@ export function LiveStudioScreen() {
               setSensitivity(value);
             }}
           />
-          <Button
-            disabled={cameraError !== null}
-            onClick={() => {
-              if (composition.mute.sound) runtimeRef.current?.play();
-              setComposition((current) => ({
-                ...current,
-                mute: { ...current.mute, sound: !current.mute.sound },
-              }));
-            }}
-          >
-            {composition.mute.sound ? 'Enable sound' : 'Mute sound'}
-          </Button>
+          {/* Live Motion's sound is the sound grid; the sound materials stay muted here. */}
+          <SoundGridPanel grid={grid} disabled={cameraError !== null} />
           {sound && !composition.mute.sound ? <p role="status">Sound is unavailable.</p> : null}
+          <section className={styles.section} aria-label="Visual mapping">
+            <h2 className={styles.sectionTitle}>Mapping</h2>
+            <VisualMappingControl
+              value={
+                composition.visual.materialId === 'signature'
+                  ? 'signature'
+                  : composition.visual.mapping
+              }
+              existingOnly={composition.visual.materialId === 'grass'}
+              onChange={(mapping) =>
+                setComposition((current) => ({
+                  ...current,
+                  visual: {
+                    ...current.visual,
+                    mapping,
+                    ...(() => {
+                      const id = visualIdForMapping(current.visual.materialId, mapping);
+                      const meta = getVisualMaterial(id)!.meta;
+                      return id !== current.visual.materialId
+                        ? {
+                            materialId: id,
+                            materialVersion: meta.version,
+                            properties: valuesAfterMaterialSwitch(
+                              current.visual.properties,
+                              meta.properties,
+                            ),
+                          }
+                        : {};
+                    })(),
+                  },
+                }))
+              }
+            />
+            {composition.visual.materialId === 'signature' && (
+              <PropertyPanel
+                label="Signature properties"
+                defs={getVisualMaterial(SIGNATURE_VIEW_ID)!.meta.properties}
+                values={composition.visual.properties}
+                onChange={(id, value) =>
+                  setComposition((current) => ({
+                    ...current,
+                    visual: {
+                      ...current.visual,
+                      properties: { ...current.visual.properties, [id]: value },
+                    },
+                  }))
+                }
+              />
+            )}
+          </section>
           {(['visual', 'sound'] as const).map((kind) => {
-            const entries = kind === 'visual' ? listVisualMaterials() : listSoundMaterials();
+            if (kind === 'visual' && composition.visual.materialId === 'signature') return null;
+            const entries =
+              kind === 'visual'
+                ? listVisualMaterials(composition.visual.mapping)
+                : listSoundMaterials();
             const field = composition[kind];
             const material = entries.find(({ meta }) => meta.id === field.materialId)?.meta;
             const label = kind === 'visual' ? 'Visual' : 'Sound';
+            if (kind === 'sound') return null; // Sound comes from the sound grid.
             return (
               <div className={styles.section} key={kind}>
                 <MaterialPicker
                   kind={label}
-                  options={entries.map(({ meta }) => meta)}
+                  options={entries.map(({ meta }) => ({
+                    ...meta,
+                    disabled:
+                      kind === 'visual' &&
+                      composition.visual.mapping === 'ripples' &&
+                      meta.id === 'honey',
+                    disabledReason:
+                      kind === 'visual' &&
+                      composition.visual.mapping === 'ripples' &&
+                      meta.id === 'honey'
+                        ? 'Unavailable with Ripples'
+                        : undefined,
+                  }))}
                   value={field.materialId}
                   onChange={(id) => {
                     const next = entries.find(({ meta }) => meta.id === id)?.meta;
@@ -202,9 +274,29 @@ export function LiveStudioScreen() {
                     setComposition((current) => ({
                       ...current,
                       [kind]: {
+                        ...current[kind],
                         materialId: next.id,
                         materialVersion: next.version,
-                        properties: baselineValues(next.properties),
+                        ...(kind === 'visual'
+                          ? { mapping: mappingForVisual(next.id, current.visual.mapping) }
+                          : {}),
+                        properties: {
+                          ...(kind === 'visual' &&
+                          (current.visual.mapping === 'lines' ||
+                            current.visual.mapping === 'sampled-displacement' ||
+                            current.visual.mapping === 'ripples')
+                            ? valuesAfterMaterialSwitch(
+                                current.visual.properties,
+                                visualMappingProperties(next.properties, current.visual.mapping),
+                              )
+                            : baselineValues(next.properties)),
+                          ...(kind === 'visual' &&
+                          (current.visual.mapping === 'lines' ||
+                            current.visual.mapping === 'sampled-displacement' ||
+                            current.visual.mapping === 'ripples')
+                            ? { size: current.visual.properties.size ?? 0.5 }
+                            : {}),
+                        },
                       },
                     }));
                   }}
@@ -212,7 +304,11 @@ export function LiveStudioScreen() {
                 {material ? (
                   <PropertyPanel
                     key={material.id}
-                    defs={material.properties}
+                    defs={
+                      kind === 'visual'
+                        ? visualMappingProperties(material.properties, composition.visual.mapping)
+                        : material.properties
+                    }
                     values={field.properties}
                     label={`${material.name} ${kind} properties`}
                     onChange={(id, value) =>

@@ -6,10 +6,11 @@ import { registryCatalog, soundMetas, visualMetas } from '../../studio/catalog';
 import { defsOf, isSoloed, lockedIds, type Field } from '../../studio/edits';
 import { linkedField, linkedValues, propertySections } from '../../studio/sections';
 import type { SoundProblem } from '../../studio/runtime';
-import { MaterialPicker } from '../../ui/MaterialPicker';
+import { MaterialPicker, type MaterialOption } from '../../ui/MaterialPicker';
 import { PropertyPanel } from '../../ui/PropertyPanel';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { Toggle } from '../../ui/Toggle';
+import { VisualMappingControl } from './VisualMappingControl';
 import { ClipControl } from './ClipControl';
 import { MovementControls } from './MovementControls';
 import { CompositionSeed } from './CompositionSeed';
@@ -60,25 +61,59 @@ export function StudioPanel() {
   return (
     <aside className={styles.panel} aria-label="Composition controls">
       <ClipControl />
-      <MaterialSection
-        field="visual"
-        kind="Visual"
-        options={visualMetas()}
-        materialId={composition.visual.materialId}
-        muted={composition.mute.visual}
-        soloed={isSoloed(composition.mute, 'visual')}
-      >
-        {sections.visual.length > 0 ? (
+      <section className={styles.section} aria-label="Visual mapping">
+        <h2 className={styles.sectionTitle}>Mapping</h2>
+        <VisualMappingControl
+          value={
+            composition.visual.materialId === 'signature' ? 'signature' : composition.visual.mapping
+          }
+          existingOnly={composition.visual.materialId === 'grass'}
+          onChange={(mapping) => store().setVisualMapping(mapping)}
+        />
+        <p className={styles.fieldNote}>
+          {composition.visual.materialId === 'signature'
+            ? 'View the movement directly, without a medium.'
+            : composition.visual.mapping === 'ripples'
+              ? 'Movement creates expanding ripples that soften and fade.'
+              : 'Use full movement or sampled paths to move existing material or generate new material.'}
+        </p>
+        {composition.visual.materialId === 'signature' && (
           <PropertyPanel
-            label="Visual material properties"
+            label="Signature properties"
             defs={sections.visual}
             values={composition.visual.properties}
-            lockedIds={locked}
-            onUnlock={(id) => store().unlock(id)}
             onChange={onChange('visual')}
           />
-        ) : null}
-      </MaterialSection>
+        )}
+      </section>
+      {composition.visual.materialId !== 'signature' && (
+        <MaterialSection
+          field="visual"
+          kind="Visual"
+          options={visualMetas(composition.visual.mapping).map((meta) => ({
+            ...meta,
+            disabled: composition.visual.mapping === 'ripples' && meta.id === 'honey',
+            disabledReason:
+              composition.visual.mapping === 'ripples' && meta.id === 'honey'
+                ? 'Unavailable with Ripples'
+                : undefined,
+          }))}
+          materialId={composition.visual.materialId}
+          muted={composition.mute.visual}
+          soloed={isSoloed(composition.mute, 'visual')}
+        >
+          {sections.visual.length > 0 ? (
+            <PropertyPanel
+              label="Visual material properties"
+              defs={sections.visual}
+              values={composition.visual.properties}
+              lockedIds={locked}
+              onUnlock={(id) => store().unlock(id)}
+              onChange={onChange('visual')}
+            />
+          ) : null}
+        </MaterialSection>
+      )}
 
       <section className={styles.section} aria-label="Linked properties">
         <div className={styles.linkRow}>
@@ -153,7 +188,7 @@ export function StudioPanel() {
 interface MaterialSectionProps {
   field: Field;
   kind: 'Visual' | 'Sound';
-  options: readonly MaterialMeta[];
+  options: readonly (MaterialMeta & MaterialOption)[];
   materialId: string;
   muted: boolean;
   soloed: boolean;
