@@ -68,8 +68,8 @@ test('live camera recording becomes an editable Library composition', async ({ p
   await page.getByRole('tab', { name: 'Sound' }).click();
   await expect(page.getByRole('slider', { name: 'Viscosity', exact: true }))
     .toHaveAttribute('aria-valuenow', String(savedViscosity));
-  await expect(page.getByRole('button', { name: 'Source', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Source', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Original', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Original', exact: true }).click();
   await expect(page.locator('video')).toHaveCount(2);
   expect(errors).toEqual([]);
 });

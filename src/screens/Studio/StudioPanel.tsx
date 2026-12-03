@@ -15,6 +15,7 @@ import { linkedField, linkedValues, propertySections } from '../../studio/sectio
 import type { SoundProblem } from '../../studio/runtime';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { MotionResponsePicker, mappingForResponse, responseAvailable, responseForMapping } from '../../ui/MotionResponsePicker';
+import { PersonalPresets } from '../../ui/PersonalPresets';
 import { Slider, type SliderPhase } from '../../ui/Slider';
 import { Toggle } from '../../ui/Toggle';
 import { CompositionSeed } from './CompositionSeed';
@@ -315,6 +316,18 @@ export function StudioPanel() {
       </div>
 
       <div className={styles.inspectorScroll}>
+        <PersonalPresets
+          settings={{
+            visual: composition.visual,
+            sound: composition.sound,
+            sensitivity: composition.performance.mappingSettings?.sensitivity ?? 1,
+            intensity: composition.timeline.signatureStrength,
+          }}
+          onApply={(preset) => {
+            if (!store().applyMotionPreset(preset)) throw new Error('A material in this preset is unavailable.');
+            return preset.sound ? undefined : 'Applied visual settings. Katie’s grid sound is saved with this preset; Studio keeps its current sound.';
+          }}
+        />
         <div className={styles.controlGroupLabel}>Basic Controls</div>
 
         {tab === 'visual' || tab === 'sound' ? (

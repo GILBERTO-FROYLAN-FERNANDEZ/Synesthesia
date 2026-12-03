@@ -6,12 +6,13 @@
  *   compositions/<id>.spcomp.json     every composition
  *   albums/<id>.spalbum.json          every album record
  *   media/<id>.(webm|mp4)             separately stored performance recordings
+ *   presets/<id>.json                 reusable effect presets
  *
  * Restoring validates everything first (formats, each signature's content hash, and each
  * album record; a placeholder album from before albums had a format comes back as it
  * was) and writes nothing if any item is damaged. Then it merges by id in one transaction:
  * new ids are added, existing ids are replaced by the backed-up version, and nothing
- * else in the library changes. Settings and working state are not part of a backup.
+ * else in the library changes. Other app settings and working state are not part of a backup.
  */
 import { strFromU8, strToU8, unzip, zip, type Unzipped } from 'fflate';
 import type { Composition } from '../engine/composition';
@@ -35,6 +36,7 @@ import type { KineticSignature } from '../signature/types';
 import { albumFromBackupEntry, serializeStoredAlbum } from './albums';
 import { downloadBlob } from './download';
 import { openLibraryDb } from './db';
+import { isPersonalMotionPreset, listPersonalMotionPresets, type PersonalMotionPreset } from './motionPresets';
 import { LibraryError, errorDetail } from './errors';
 import { signatureMetaOf } from './signatures';
 import { requestPersistenceOnce } from './storage';
@@ -43,13 +45,14 @@ import type { StoredAlbum, StoredMediaAsset } from './types';
 import { nowIso } from './util';
 
 export const BACKUP_FORMAT = 'sp-backup';
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 export const BACKUP_FILE_EXTENSION = '.spbackup.zip';
 const MANIFEST = 'manifest.json';
 
 /** Upgrades from older backup manifests, keyed by the version they upgrade from. */
 export const BACKUP_MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: (raw) => ({ ...raw, version: 2, assets: [] }),
+  2: (raw) => ({ ...raw, version: 3, presets: [] }),
 };
 
 export const BACKUP_MESSAGES = {
@@ -75,6 +78,7 @@ export interface BackupManifest {
     fileName: string;
     file: string;
   }[];
+  presets: { id: string; name: string; file: string }[];
 }
 
 export interface BackupContents {
@@ -83,6 +87,7 @@ export interface BackupContents {
   compositions: Composition[];
   albums: StoredAlbum[];
   assets: StoredMediaAsset[];
+  presets: PersonalMotionPreset[];
 }
 
 export interface RestoreCounts {
@@ -95,6 +100,7 @@ export interface RestoreSummary {
   compositions: RestoreCounts;
   albums: RestoreCounts;
   assets?: RestoreCounts;
+  presets?: RestoreCounts;
 }
 
 function zipAsync(files: Record<string, Uint8Array>): Promise<Uint8Array> {
@@ -132,6 +138,7 @@ export async function createBackup(): Promise<Blob> {
     tx.objectStore('mediaAssets').getAll(),
   ]);
   await tx.done;
+  const presets = await listPersonalMotionPresets();
   const updatedAt = new Map(metas.map((m) => [m.id, m.updatedAt]));
 
   const files: Record<string, Uint8Array> = {};
@@ -143,6 +150,7 @@ export async function createBackup(): Promise<Blob> {
     compositions: [],
     albums: [],
     assets: [],
+    presets: [],
   };
   for (const sig of signatures) {
     const file = pathFor('signatures', sig.id, '.sig.json');
@@ -178,6 +186,11 @@ export async function createBackup(): Promise<Blob> {
       fileName: asset.fileName,
       file,
     });
+  }
+  for (const preset of presets) {
+    const file = pathFor('presets', preset.id, '.json');
+    files[file] = strToU8(formatJson(preset));
+    manifest.presets.push({ id: preset.id, name: preset.preset.name, file });
   }
   files[MANIFEST] = strToU8(formatJson(manifest));
   const bytes = await zipAsync(files);
@@ -263,6 +276,11 @@ function readManifest(text: string): BackupManifest {
       })(),
       fileName: readString(o, 'fileName', `assets[${i}]`, fail, { nonEmpty: true }),
       file: readString(o, 'file', `assets[${i}]`, fail, { nonEmpty: true }),
+    })),
+    presets: list('presets').map((o, i) => ({
+      id: readString(o, 'id', `presets[${i}]`, fail, { nonEmpty: true }),
+      name: readString(o, 'name', `presets[${i}]`, fail, short),
+      file: readString(o, 'file', `presets[${i}]`, fail, { nonEmpty: true }),
     })),
   };
 }
@@ -350,7 +368,16 @@ export async function readBackup(file: Blob): Promise<BackupContents> {
     };
   });
 
-  return { manifest, signatures, compositions, albums, assets };
+  const presets: PersonalMotionPreset[] = manifest.presets.map((entry) => {
+    const label = `preset "${entry.name}"`;
+    let record: unknown;
+    try { record = parseJson(entryText(entry.file, label)); }
+    catch (err) { throw damaged(label, err); }
+    if (!isPersonalMotionPreset(record) || record.id !== entry.id) throw damaged(label, 'invalid preset record');
+    return record;
+  });
+
+  return { manifest, signatures, compositions, albums, assets, presets };
 }
 
 /** Restore a backup into the library (see the file comment). Returns what changed. */
@@ -363,20 +390,22 @@ export async function restoreBackup(file: Blob): Promise<RestoreSummary> {
 
   const db = await openLibraryDb();
   const tx = db.transaction(
-    ['signatures', 'signatureMeta', 'compositions', 'albums', 'mediaAssets'],
+    ['signatures', 'signatureMeta', 'compositions', 'albums', 'mediaAssets', 'settings'],
     'readwrite',
   );
-  const [sigKeys, compositionKeys, albumKeys, assetKeys] = await Promise.all([
+  const [sigKeys, compositionKeys, albumKeys, assetKeys, presetKeys] = await Promise.all([
     tx.objectStore('signatures').getAllKeys(),
     tx.objectStore('compositions').getAllKeys(),
     tx.objectStore('albums').getAllKeys(),
     tx.objectStore('mediaAssets').getAllKeys(),
+    tx.objectStore('settings').getAllKeys(IDBKeyRange.bound('motion-preset:', 'motion-preset:\uffff')),
   ]);
   const summary: RestoreSummary = {
     signatures: { added: 0, replaced: 0 },
     compositions: { added: 0, replaced: 0 },
     albums: { added: 0, replaced: 0 },
     assets: { added: 0, replaced: 0 },
+    ...(contents.presets.length ? { presets: { added: 0, replaced: 0 } } : {}),
   };
   const count = (counts: RestoreCounts, existing: Set<string>, id: string) => {
     if (existing.has(id)) counts.replaced++;
@@ -405,6 +434,12 @@ export async function restoreBackup(file: Blob): Promise<RestoreSummary> {
     count(summary.assets as RestoreCounts, hasAsset, asset.id);
     writes.push(tx.objectStore('mediaAssets').put(asset));
   }
+  const hasPreset = new Set(presetKeys);
+  for (const preset of contents.presets) {
+    const key = `motion-preset:${preset.id}`;
+    count(summary.presets as RestoreCounts, hasPreset, key);
+    writes.push(tx.objectStore('settings').put(preset, key));
+  }
   await Promise.all([...writes, tx.done]);
   void requestPersistenceOnce();
   return summary;
@@ -423,6 +458,7 @@ export function describeRestore(summary: RestoreSummary): string {
     [summary.albums, 'album', 'albums'],
   ];
   if (summary.assets) kinds.push([summary.assets, 'recording', 'recordings']);
+  if (summary.presets) kinds.push([summary.presets, 'preset', 'presets']);
   for (const [{ added, replaced }, one, many] of kinds) {
     if (added > 0 && replaced > 0) {
       parts.push(`${plural(added + replaced, one, many)} (${added} added, ${replaced} replaced)`);

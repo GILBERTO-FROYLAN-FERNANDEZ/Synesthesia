@@ -311,6 +311,7 @@ test('backup, clear and restore bring everything back', async ({ page }) => {
     signatures: { added: 2, replaced: 0 },
     compositions: { added: 3, replaced: 0 },
     albums: { added: 1, replaced: 0 },
+    assets: { added: 0, replaced: 0 },
   });
   const after = await page.evaluate(() => window.lib.snapshot());
   const comparable = (s: Snapshot) => ({
@@ -328,6 +329,7 @@ test('backup, clear and restore bring everything back', async ({ page }) => {
     signatures: { added: 0, replaced: 2 },
     compositions: { added: 0, replaced: 3 },
     albums: { added: 0, replaced: 1 },
+    assets: { added: 0, replaced: 0 },
   });
 
   // Damaged backups are refused and change nothing.

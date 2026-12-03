@@ -12,6 +12,7 @@ import { navigate } from '../app/router';
 import { drawByChance } from '../chance/draw';
 import { timelineDuration, type Composition, type CompositionStatus } from '../engine/composition';
 import { materialVersionChanges } from '../engine/compositionFactory';
+import type { MotionPresetSettings } from '../library/motionPresets';
 import { UndoHistory } from '../engine/history';
 import type { SnapshotSlot, Snapshots } from '../engine/snapshots';
 import {
@@ -210,6 +211,7 @@ export interface StudioState {
   setProperty: (field: Field, id: string, value: number, gesture: Gesture) => void;
   setMaterial: (field: Field, materialId: string) => void;
   setVisualMapping: (mapping: VisualMapping) => void;
+  applyMotionPreset: (settings: MotionPresetSettings) => boolean;
   setLinked: (linked: boolean) => void;
   setTimeline: (patch: Partial<Composition['timeline']>, gesture?: Gesture) => void;
   setSeed: (seed: number) => void;
@@ -662,6 +664,19 @@ export const useStudioStore = create<StudioState>()((set, get) => {
           ? switchMaterial(next, 'visual', meta, registryCatalog)
           : next,
       );
+    },
+    applyMotionPreset: (settings) => {
+      const state = present();
+      if (!state || !registryCatalog.visual(settings.visual.materialId)) return false;
+      if (settings.sound && !registryCatalog.sound(settings.sound.materialId)) return false;
+      commit({
+        ...state,
+        visual: structuredClone(settings.visual),
+        sound: settings.sound ? structuredClone(settings.sound) : state.sound,
+        linked: settings.sound ? false : state.linked,
+        timeline: { ...state.timeline, signatureStrength: settings.intensity ?? state.timeline.signatureStrength },
+      });
+      return true;
     },
     setLinked: (linked) => {
       const state = present();

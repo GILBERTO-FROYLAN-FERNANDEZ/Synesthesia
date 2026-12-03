@@ -16,11 +16,13 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { FileButton } from '../../ui/FileButton';
 import { GuideLink } from '../../ui/GuideLink';
 import { Notice, type NoticeTone } from '../../ui/Notice';
+import { PRESETS_CHANGED } from '../../ui/PersonalPresets';
 import { AlbumsSection } from './AlbumsSection';
 import { countOf, formatChanged, formatDuration } from './format';
 import { HowItWorks } from './HowItWorks';
 import { compositionName, describeImport, signatureName } from './importSummary';
 import { LibraryCard } from './LibraryCard';
+import { MyPresetsSection } from './MyPresetsSection';
 import styles from './LibraryScreen.module.css';
 
 /** Library files are JSON (`.sig.json`, `.spcomp.json`); the OS picker filters by last extension. */
@@ -224,7 +226,10 @@ export function LibraryScreen() {
     if (pending.kind === 'restore') {
       const summary = await run('Restoring…', () => store().restore(pending.file));
       setPending(null);
-      if (summary) notify('success', describeRestore(summary));
+      if (summary) {
+        window.dispatchEvent(new Event(PRESETS_CHANGED));
+        notify('success', describeRestore(summary));
+      }
       return;
     }
     if (pending.kind === 'delete-signature') {
@@ -317,7 +322,7 @@ export function LibraryScreen() {
           <FileButton accept={IMPORT_ACCEPT} multiple onFiles={importFiles} disabled={locked}>
             Import file
           </FileButton>
-          {ready && !isEmpty ? (
+          {ready ? (
             <Button onClick={() => void backUp()} disabled={locked}>
               Back up everything
             </Button>
@@ -414,6 +419,8 @@ export function LibraryScreen() {
           </p>
         </div>
       ) : null}
+
+      <MyPresetsSection />
 
       {ready && !isEmpty ? (
         <>

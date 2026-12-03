@@ -16,6 +16,8 @@ import { MaterialPicker } from '../../ui/MaterialPicker';
 import { MotionResponsePicker, mappingForResponse, responseAvailable, responseForMapping, type MotionResponse } from '../../ui/MotionResponsePicker';
 import { MOVEMENT_ZONE_NAMES, MovementZoneOverlay } from '../../ui/MovementZoneOverlay';
 import { PropertyPanel } from '../../ui/PropertyPanel';
+import { PersonalPresets } from '../../ui/PersonalPresets';
+import type { MotionPresetSettings } from '../../library/motionPresets';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { Slider } from '../../ui/Slider';
 import { Toggle } from '../../ui/Toggle';
@@ -275,6 +277,33 @@ export function PerformanceScreen() {
     }
   };
 
+  const applyPreset = async (preset: MotionPresetSettings): Promise<string | void> => {
+    const visualEntry = getVisualMaterial(preset.visual.materialId);
+    if (!visualEntry) throw new Error('This preset’s visual material is unavailable.');
+    if (preset.sound && !getSoundMaterial(preset.sound.materialId)) throw new Error('This preset’s sound material is unavailable.');
+    const runtime = runtimeRef.current;
+    if (!runtime) throw new Error('The live materials are still starting. Try again in a moment.');
+    if (preset.sound) {
+      await runtime.setSound(preset.sound.materialId);
+      runtime.setSoundProperties(preset.sound.properties);
+    }
+    const visual = await runtime.setVisual(preset.visual.materialId, preset.visual.properties, preset.visual.mapping ?? 'displacement');
+    if (!visual) throw new Error('This preset’s visual could not start.');
+    change({
+      visualId: visual.id,
+      visualMapping: visual.mapping,
+      visualProperties: visual.fallbackFrom
+        ? baselineValues(visualMappingProperties(getVisualMaterial(visual.id)?.meta.properties ?? [], visual.mapping))
+        : structuredClone(preset.visual.properties),
+      ...(preset.sound ? { soundId: preset.sound.materialId, soundProperties: structuredClone(preset.sound.properties) } : {}),
+      sensitivity: preset.sensitivity,
+      ...(preset.intensity !== undefined ? { intensity: preset.intensity } : {}),
+      ...(preset.volume !== undefined ? { volume: preset.volume } : {}),
+    });
+    setVisualNotice(visual.fallbackFrom ? 'Preset visual needed a graphics fallback on this device.' : null);
+    return preset.sound ? undefined : 'Applied visual and sensitivity. Katie’s grid sound remains saved; live sound is unchanged.';
+  };
+
   const toggleRecording = async () => {
     const runtime = runtimeRef.current;
     if (!runtime) return;
@@ -441,6 +470,17 @@ export function PerformanceScreen() {
           <Slider label="Sensitivity" description="How strongly the camera tracker detects motion before material controls are applied." value={settings.sensitivity} min={0.2} max={2} step={0.05} baseline={1} showValue onChange={(sensitivity) => change({ sensitivity })} />
           <Toggle label="Mute sound" checked={settings.muted} accent="water" onChange={(muted) => change({ muted })} />
           <Toggle label="Record original camera separately" checked={settings.recordSource} accent="honey" onChange={(recordSource) => change({ recordSource })} description="Applies when the next recording starts." />
+          <PersonalPresets
+            settings={{
+              visual: { materialId: settings.visualId, materialVersion: getVisualMaterial(settings.visualId)?.meta.version ?? 1, mapping: settings.visualMapping, properties: settings.visualProperties },
+              sound: { materialId: settings.soundId, materialVersion: getSoundMaterial(settings.soundId)?.meta.version ?? 1, properties: settings.soundProperties },
+              sensitivity: settings.sensitivity,
+              intensity: settings.intensity,
+              volume: settings.volume,
+            }}
+            onApply={applyPreset}
+            disabled={busy}
+          />
         </aside>
         <div className={styles.stage}>
           <div className={styles.stageHeader}>
