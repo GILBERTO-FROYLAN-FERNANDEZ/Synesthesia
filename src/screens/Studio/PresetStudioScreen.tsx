@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { href } from '../../app/router';
 import { getPersonalMotionPreset, type MotionPreset } from '../../library/motionPresets';
+import { getLibraryPreset, libraryIdFromRoute } from '../../library/presetLibrary';
 import { getVisualMaterial } from '../../materials/registry';
 import { LiveStudioScreen } from './LiveStudioScreen';
 
@@ -10,7 +11,12 @@ export function PresetStudioScreen({ presetId }: { presetId: string }) {
 
   useEffect(() => {
     let active = true;
-    void getPersonalMotionPreset(presetId)
+    // `library:<id>` opens a built-in Preset Library preset; anything else is personal.
+    const libraryId = libraryIdFromRoute(presetId);
+    const lookup = libraryId
+      ? Promise.resolve(getLibraryPreset(libraryId))
+      : getPersonalMotionPreset(presetId);
+    void lookup
       .then((record) => {
         if (!active) return;
         if (!record) setError('This preset could not be found.');

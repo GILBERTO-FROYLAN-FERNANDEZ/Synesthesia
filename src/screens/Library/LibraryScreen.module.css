@@ -157,6 +157,10 @@
   align-self: flex-end;
 }
 
+.presetLibraryImport {
+  margin-left: auto;
+}
+
 .presetThumbnail {
   --stroke: color-mix(in srgb, var(--color-water) 60%, transparent);
   --faint-stroke: color-mix(in srgb, var(--color-water) 24%, transparent);

@@ -5,6 +5,12 @@ import {
   type MotionPresetSettings,
   type PersonalMotionPreset,
 } from '../../library/motionPresets';
+import { announcePresetsChanged, onPresetsChanged } from '../../library/presetActions';
+import {
+  libraryIdFromRoute,
+  libraryPresetRouteId,
+  listLibraryPresets,
+} from '../../library/presetLibrary';
 import { MAX_NAME_LENGTH } from '../../library/util';
 import { Button } from '../../ui/Button';
 import dialogStyles from '../../ui/ConfirmDialog.module.css';
@@ -24,22 +30,31 @@ export function MotionPresetsPanel({ settings, onApply }: MotionPresetsPanelProp
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const selected = presets.find(({ id }) => id === selectedId);
+  const libraryPresets = listLibraryPresets();
+  // Library presets are chosen as `library:<id>`, personal ones by their own id.
+  const libraryId = libraryIdFromRoute(selectedId);
+  const selected = libraryId
+    ? libraryPresets.find(({ id }) => id === libraryId)
+    : presets.find(({ id }) => id === selectedId);
 
   useEffect(() => {
     let active = true;
-    void listPersonalMotionPresets()
-      .then((records) => {
-        if (active) setPresets(records);
-      })
-      .catch(() => {
-        if (active) setMessage('Could not open your presets.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const load = () =>
+      void listPersonalMotionPresets()
+        .then((records) => {
+          if (active) setPresets(records);
+        })
+        .catch(() => {
+          if (active) setMessage('Could not open your presets.');
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    load();
+    const stop = onPresetsChanged(load);
     return () => {
       active = false;
+      stop();
     };
   }, []);
 
@@ -51,6 +66,7 @@ export function MotionPresetsPanel({ settings, onApply }: MotionPresetsPanelProp
         [...current, record].sort((a, b) => a.preset.name.localeCompare(b.preset.name)),
       );
       setSelectedId(record.id);
+      announcePresetsChanged();
       saveDialog.current?.close();
       setMessage(`Saved “${record.preset.name}”.`);
     } catch {
@@ -65,7 +81,7 @@ export function MotionPresetsPanel({ settings, onApply }: MotionPresetsPanelProp
       <h2 id="motion-presets-title" className={styles.sectionTitle}>
         My Presets
       </h2>
-      {presets.length > 0 && (
+      {(presets.length > 0 || libraryPresets.length > 0) && (
         <div className={styles.presetFields}>
           <label htmlFor="saved-motion-preset">Saved preset</label>
           <select
@@ -78,11 +94,24 @@ export function MotionPresetsPanel({ settings, onApply }: MotionPresetsPanelProp
             }}
           >
             <option value="">Choose a preset</option>
-            {presets.map(({ id, preset }) => (
-              <option key={id} value={id}>
-                {preset.name}
-              </option>
-            ))}
+            {presets.length > 0 && (
+              <optgroup label="My Presets">
+                {presets.map(({ id, preset }) => (
+                  <option key={id} value={id}>
+                    {preset.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {libraryPresets.length > 0 && (
+              <optgroup label="Preset Library">
+                {libraryPresets.map(({ id, preset }) => (
+                  <option key={id} value={libraryPresetRouteId(id)}>
+                    {preset.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
           <Button
             disabled={!selected || busy}

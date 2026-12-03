@@ -1,28 +1,18 @@
 import { useEffect, useState } from 'react';
 import { href } from '../../app/router';
+import { exportPreset, onPresetsChanged } from '../../library/presetActions';
 import {
   deletePersonalMotionPreset,
   listPersonalMotionPresets,
   renamePersonalMotionPreset,
   type PersonalMotionPreset,
 } from '../../library/motionPresets';
-import { getVisualMaterial, SIGNATURE_VIEW_ID } from '../../materials/registry';
-import type { VisualMapping } from '../../materials/types';
-import { mappingForVisual } from '../../materials/visual/movement';
 import { ActionMenu } from '../../ui/ActionMenu';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { InlineRename } from '../../ui/InlineRename';
 import cardStyles from './LibraryCard.module.css';
 import styles from './LibraryScreen.module.css';
-
-const mappingLabels: Record<VisualMapping, string> = {
-  signature: 'Signature',
-  wake: 'Movement · Full · Generated',
-  displacement: 'Movement · Full · Existing',
-  lines: 'Movement · Sampled · Generated',
-  'sampled-displacement': 'Movement · Sampled · Existing',
-  ripples: 'Ripples',
-};
+import { mappingLabels, mediumName, presetMapping, soundSummary } from './presetDetails';
 
 export function MyPresetsSection() {
   const [presets, setPresets] = useState<PersonalMotionPreset[] | null>(null);
@@ -33,15 +23,20 @@ export function MyPresetsSection() {
 
   useEffect(() => {
     let active = true;
-    void listPersonalMotionPresets()
-      .then((records) => {
-        if (active) setPresets(records);
-      })
-      .catch(() => {
-        if (active) setError('Could not open your presets.');
-      });
+    const load = () =>
+      void listPersonalMotionPresets()
+        .then((records) => {
+          if (active) setPresets(records);
+        })
+        .catch(() => {
+          if (active) setError('Could not open your presets.');
+        });
+    load();
+    // Saves from the Preset Library section or an imported file show up here at once.
+    const stop = onPresetsChanged(load);
     return () => {
       active = false;
+      stop();
     };
   }, []);
 
@@ -85,18 +80,15 @@ export function MyPresetsSection() {
       {!presets && !error && <p className={styles.sectionEmpty}>Opening your presets…</p>}
       {presets?.length === 0 && (
         <p className={styles.sectionEmpty}>
-          Use Save New Preset in Live Mode to add a preset here.
+          Use Save New Preset in Live Mode, save one from the Preset Library, or import a preset
+          file to add a preset here.
         </p>
       )}
       {presets && presets.length > 0 && (
         <ul className={styles.grid} aria-labelledby="my-presets-heading">
           {presets.map((record) => {
             const { name, settings } = record.preset;
-            const { materialId, mapping } = settings.visual;
-            const visualMapping =
-              materialId === SIGNATURE_VIEW_ID
-                ? 'signature'
-                : mappingForVisual(materialId, mapping);
+            const visualMapping = presetMapping(settings);
             const renaming = renamingId === record.id;
             const CardContent = renaming ? 'div' : 'a';
             return (
@@ -126,11 +118,10 @@ export function MyPresetsSection() {
                       </h3>
                     )}
                     <p className={cardStyles.detail}>{mappingLabels[visualMapping]}</p>
-                    {visualMapping !== 'signature' && (
-                      <p className={cardStyles.detail}>
-                        {getVisualMaterial(materialId)?.meta.name}
-                      </p>
+                    {mediumName(settings) && (
+                      <p className={cardStyles.detail}>{mediumName(settings)}</p>
                     )}
+                    <p className={cardStyles.detail}>{soundSummary(settings)}</p>
                   </div>
                 </CardContent>
                 <div className={styles.presetCardActions}>
@@ -138,6 +129,7 @@ export function MyPresetsSection() {
                     label={`More actions for ${name}`}
                     items={[
                       { label: 'Rename', onSelect: () => setRenamingId(record.id) },
+                      { label: 'Export file', onSelect: () => exportPreset(record.preset) },
                       { label: 'Delete', tone: 'danger', onSelect: () => setPending(record) },
                     ]}
                   />

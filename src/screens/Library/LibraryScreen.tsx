@@ -22,6 +22,7 @@ import { HowItWorks } from './HowItWorks';
 import { compositionName, describeImport, signatureName } from './importSummary';
 import { LibraryCard } from './LibraryCard';
 import { MyPresetsSection } from './MyPresetsSection';
+import { PresetLibrarySection } from './PresetLibrarySection';
 import styles from './LibraryScreen.module.css';
 
 /** Library files are JSON (`.sig.json`, `.spcomp.json`); the OS picker filters by last extension. */
@@ -561,6 +562,7 @@ export function LibraryScreen() {
         </>
       ) : null}
 
+      {ready && <PresetLibrarySection />}
       {ready && <MyPresetsSection />}
 
       <ConfirmDialog
