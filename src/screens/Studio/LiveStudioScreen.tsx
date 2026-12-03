@@ -1,6 +1,6 @@
 import { mappingForVisual } from '../../materials/visual/movement';
 import { valuesAfterMaterialSwitch } from '../../engine/propertyModel';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { DEFAULT_RENDER_SETTINGS, type Composition } from '../../engine/composition';
 import { createComposition } from '../../engine/compositionFactory';
@@ -18,6 +18,7 @@ import { createLiveSampler, trackLiveVideo } from '../../signature/live';
 import { FALLBACK_QUALITY } from '../../studio/quality';
 import { StudioRuntime, type PictureProblem, type SoundProblem } from '../../studio/runtime';
 import { Button } from '../../ui/Button';
+import { Record } from '../Recording/Record';
 import { MaterialPicker } from '../../ui/MaterialPicker';
 import { PropertyPanel } from '../../ui/PropertyPanel';
 import { VisualMappingControl } from './VisualMappingControl';
@@ -29,6 +30,7 @@ import gridStyles from './SoundGrid/SoundGrid.module.css';
 import { SoundGridCamera } from './SoundGrid/SoundGridCamera';
 import { SoundGridPanel } from './SoundGrid/SoundGridPanel';
 import { useSoundGrid } from './SoundGrid/useSoundGrid';
+import type { LiveRecordingInput } from '../Recording/liveRecordingTypes';
 
 function initialComposition(): Composition {
   const composition = createComposition({
@@ -53,11 +55,37 @@ export function LiveStudioScreen() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [picture, setPicture] = useState<PictureProblem | null>(null);
   const [sound, setSound] = useState<SoundProblem | null>(null);
+  const [isRecordingActive, setIsRecordingActive] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const runtimeRef = useRef<StudioRuntime | null>(null);
   const grid = useSoundGrid();
   const gridEngine = grid.engine;
+  const frameListenerRef = useRef<LiveRecordingInput['onFrame']>(undefined);
+
+  const recordingInput = useMemo<LiveRecordingInput>(
+    () => ({
+      getVideoElement: () => videoRef.current,
+      getVideoTrack: () => {
+        const stream =
+          videoRef.current?.srcObject instanceof MediaStream ? videoRef.current.srcObject : null;
+        return stream?.getVideoTracks()[0] ?? null;
+      },
+      getNoiseFloor: () => noiseFloor.current,
+      onRecordingStateChange: (active) => {
+        setIsRecordingActive(active);
+      },
+      subscribeFrames: (listener) => {
+        frameListenerRef.current = listener;
+        return () => {
+          if (frameListenerRef.current === listener) {
+            frameListenerRef.current = undefined;
+          }
+        };
+      },
+    }),
+    [],
+  );
 
   useEffect(() => {
     const host = hostRef.current;
@@ -117,7 +145,8 @@ export function LiveStudioScreen() {
         stopTracking = trackLiveVideo(
           preview,
           () => noiseFloor.current,
-          (frame, onset) => {
+          (frame, onset, timestampSec) => {
+            frameListenerRef.current?.({ frame, onset, timestampSec });
             source.update(frame, runtime.position, onset);
             gridEngine.update(frame);
             if (!receivedMotion) {
@@ -153,6 +182,7 @@ export function LiveStudioScreen() {
         <header className={styles.header}>
           <h1 id="live-title">Live Motion</h1>
           <p role="status">{cameraError ? 'Offline' : status}</p>
+          <Record capture={recordingInput} />
           <Button onClick={() => navigate('/prepare')}>Back to Prepare</Button>
         </header>
         <div className={styles.stage}>
@@ -181,7 +211,7 @@ export function LiveStudioScreen() {
             format={formatSensitivity}
             showValue
             description="Higher picks up smaller, slower movements."
-            disabled={cameraError !== null}
+            disabled={cameraError !== null || isRecordingActive}
             onChange={(value) => {
               noiseFloor.current = floorFromSensitivity(value);
               setSensitivity(value);

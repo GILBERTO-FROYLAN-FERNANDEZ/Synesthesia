@@ -21,7 +21,8 @@ export interface LiveFrameRequest {
   noiseFloor: number;
 }
 
-export type LiveFrameResponse = { frame: SignatureFrame | null; onset?: boolean } | { error: true };
+export type LiveFrameResponse =
+  { frame: SignatureFrame | null; onset?: boolean; timestampSec: number } | { error: true };
 
 const HISTORY_FRAMES = 16;
 let tracker: FarnebackFlow | undefined;
@@ -48,7 +49,7 @@ self.onmessage = async ({ data }: MessageEvent<LiveFrameRequest>) => {
     previousTime = timestamp;
     const flow = tracker.push(gray);
     if (!flow || !history) {
-      self.postMessage({ frame: null } satisfies LiveFrameResponse);
+      self.postMessage({ frame: null, timestampSec: timestamp } satisfies LiveFrameResponse);
       return;
     }
 
@@ -87,7 +88,11 @@ self.onmessage = async ({ data }: MessageEvent<LiveFrameRequest>) => {
       }
     }
     const frame: SignatureFrame = { t: 0, cols, rows, field, features, normalized, inTail: false };
-    const response: LiveFrameResponse = { frame, onset: series.onsets.includes(frameCount - 1) };
+    const response: LiveFrameResponse = {
+      frame,
+      onset: series.onsets.includes(frameCount - 1),
+      timestampSec: timestamp,
+    };
     self.postMessage(response, { transfer: [field.buffer] });
   } catch {
     self.postMessage({ error: true } satisfies LiveFrameResponse);

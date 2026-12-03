@@ -52,7 +52,7 @@ export function createLiveSampler() {
 export function trackLiveVideo(
   video: HTMLVideoElement,
   getNoiseFloor: () => number,
-  onMotion: (frame: SignatureFrame, onset: boolean) => void,
+  onMotion: (frame: SignatureFrame, onset: boolean, timestampSec: number) => void,
   onError: () => void,
 ): () => void {
   const canvas = document.createElement('canvas');
@@ -75,7 +75,7 @@ export function trackLiveVideo(
   worker.onmessage = ({ data }: MessageEvent<LiveFrameResponse>) => {
     busy = false;
     if ('error' in data) fail();
-    else if (data.frame) onMotion(data.frame, data.onset ?? false);
+    else if (data.frame) onMotion(data.frame, data.onset ?? false, data.timestampSec);
   };
 
   function capture(_: number, { mediaTime }: VideoFrameCallbackMetadata) {
