@@ -1,0 +1,194 @@
+{
+  "about": "Synesthesia's built-in Preset Library. Each entry's `preset` is a motion preset in the same format as personal presets and .sppreset.json files (format sp-motion-preset, version 1). Visual properties left out here take the medium's defaults. To add a preset: save it in Live Motion, export it from the Library, and paste the file's contents in as a new entry with a unique id and a one-sentence description.",
+  "presets": [
+    {
+      "id": "still-water",
+      "description": "Slow, calm movement swells soft glass tones over rippling water.",
+      "preset": {
+        "format": "sp-motion-preset",
+        "version": 1,
+        "name": "Still Water",
+        "settings": {
+          "visual": {
+            "mapping": "wake",
+            "materialId": "water",
+            "materialVersion": 2,
+            "properties": {}
+          },
+          "soundGrid": {
+            "size": 1,
+            "mode": "hold",
+            "voice": "glass",
+            "scale": "pentatonic",
+            "root": 48,
+            "volume": 0.7,
+            "response": 0.55
+          },
+          "sensitivity": 0.5
+        }
+      }
+    },
+    {
+      "id": "rain-ripples",
+      "description": "Small, quick gestures drop bright notes like rain on a pond.",
+      "preset": {
+        "format": "sp-motion-preset",
+        "version": 1,
+        "name": "Rain Ripples",
+        "settings": {
+          "visual": {
+            "mapping": "ripples",
+            "materialId": "water",
+            "materialVersion": 2,
+            "properties": {}
+          },
+          "soundGrid": {
+            "size": 3,
+            "mode": "strike",
+            "voice": "glass",
+            "scale": "pentatonic",
+            "root": 60,
+            "volume": 0.7,
+            "response": 0.65
+          },
+          "sensitivity": 0.6
+        }
+      }
+    },
+    {
+      "id": "honey-bells",
+      "description": "Every new movement rings a bell through thick, golden honey.",
+      "preset": {
+        "format": "sp-motion-preset",
+        "version": 1,
+        "name": "Honey Bells",
+        "settings": {
+          "visual": {
+            "mapping": "wake",
+            "materialId": "honey",
+            "materialVersion": 1,
+            "properties": {}
+          },
+          "soundGrid": {
+            "size": 1,
+            "mode": "strike",
+            "voice": "bell",
+            "scale": "major",
+            "root": 60,
+            "volume": 0.7,
+            "response": 0.5
+          },
+          "sensitivity": 0.5
+        }
+      }
+    },
+    {
+      "id": "smoke-reeds",
+      "description": "Breathy reeds rise with the smoke; sudden moves pluck a string.",
+      "preset": {
+        "format": "sp-motion-preset",
+        "version": 1,
+        "name": "Smoke Reeds",
+        "settings": {
+          "visual": {
+            "mapping": "lines",
+            "materialId": "smoke",
+            "materialVersion": 1,
+            "properties": {}
+          },
+          "soundGrid": {
+            "size": 2,
+            "mode": "both",
+            "voice": "reed",
+            "scale": "minor",
+            "root": 48,
+            "volume": 0.65,
+            "response": 0.5
+          },
+          "sensitivity": 0.5
+        }
+      }
+    },
+    {
+      "id": "wind-in-grass",
+      "description": "Sweeping arms bend the grass and open warm, held reed chords.",
+      "preset": {
+        "format": "sp-motion-preset",
+        "version": 1,
+        "name": "Wind in Grass",
+        "settings": {
+          "visual": {
+            "mapping": "displacement",
+            "materialId": "grass",
+            "materialVersion": 5,
+            "properties": {}
+          },
+          "soundGrid": {
+            "size": 2,
+            "mode": "hold",
+            "voice": "reed",
+            "scale": "major",
+            "root": 53,
+            "volume": 0.65,
+            "response": 0.45
+          },
+          "sensitivity": 0.5
+        }
+      }
+    },
+    {
+      "id": "big-gestures",
+      "description": "Four large zones and low notes, made for dancing and full-body movement.",
+      "preset": {
+        "format": "sp-motion-preset",
+        "version": 1,
+        "name": "Big Gestures",
+        "settings": {
+          "visual": {
+            "mapping": "wake",
+            "materialId": "bubbles",
+            "materialVersion": 2,
+            "properties": {}
+          },
+          "soundGrid": {
+            "size": 0,
+            "mode": "both",
+            "voice": "bell",
+            "scale": "pentatonic",
+            "root": 41,
+            "volume": 0.75,
+            "response": 0.3
+          },
+          "sensitivity": 0.4
+        }
+      }
+    },
+    {
+      "id": "signature-study",
+      "description": "The bare motion signature over a soft drone: see exactly what the camera picks up.",
+      "preset": {
+        "format": "sp-motion-preset",
+        "version": 1,
+        "name": "Signature Study",
+        "settings": {
+          "visual": {
+            "mapping": "signature",
+            "materialId": "signature",
+            "materialVersion": 1,
+            "properties": {}
+          },
+          "soundGrid": {
+            "size": 1,
+            "mode": "hold",
+            "voice": "glass",
+            "scale": "wholeTone",
+            "root": 48,
+            "volume": 0.6,
+            "response": 0.5
+          },
+          "sensitivity": 0.5
+        }
+      }
+    }
+  ]
+}

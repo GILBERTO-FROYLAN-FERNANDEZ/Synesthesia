@@ -17,7 +17,7 @@ import { StatusBadge } from '../../ui/StatusBadge';
 import { Toggle } from '../../ui/Toggle';
 import { PersonalPresets } from '../../ui/PersonalPresets';
 import type { MotionPresetSettings } from '../../library/motionPresets';
-import { getPersonalMotionPreset } from '../../library/motionPresets';
+import { resolvePreset } from '../../library/presetFiles';
 import styles from './CameraSetupScreen.module.css';
 import { useCamera } from './useCamera';
 import { beginPerformance } from './liveSession';
@@ -77,15 +77,19 @@ export function CameraSetupScreen() {
     const id = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('preset');
     if (!id) return;
     let active = true;
-    void getPersonalMotionPreset(id).then((record) => {
-      if (!active || !record || !getVisualMaterial(record.preset.settings.visual.materialId)) return;
+    void resolvePreset(id).then((record) => {
+      if (!active || !record || !getVisualMaterial(record.preset.settings.visual.materialId))
+        return;
       const preset = record.preset.settings;
       setPresetSettings(preset);
       setVisualId(preset.visual.materialId);
-      if (preset.sound && getSoundMaterial(preset.sound.materialId)) setSoundId(preset.sound.materialId);
+      if (preset.sound && getSoundMaterial(preset.sound.materialId))
+        setSoundId(preset.sound.materialId);
       if (preset.volume !== undefined) setVolume(Math.round(preset.volume * 100));
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   const stopSound = useCallback(async () => {
@@ -179,7 +183,11 @@ export function CameraSetupScreen() {
 
   const { status } = camera;
   const soundMaterials = listSoundMaterials();
-  const visualMaterials = listCreativeVisualMaterials();
+  const visualMaterials = [...listCreativeVisualMaterials()];
+  if (visualId === 'signature') {
+    const diagnostic = getVisualMaterial('signature');
+    if (diagnostic) visualMaterials.push(diagnostic);
+  }
 
   const startPerformance = async () => {
     const stream = camera.detach();
@@ -189,8 +197,16 @@ export function CameraSetupScreen() {
       visualId,
       visualMapping: presetSettings?.visual.mapping ?? 'displacement',
       soundId,
-      visualProperties: presetSettings?.visual.materialId === visualId ? presetSettings.visual.properties : baselineValues(visualMaterials.find(({ meta }) => meta.id === visualId)?.meta.properties ?? []),
-      soundProperties: presetSettings?.sound?.materialId === soundId ? presetSettings.sound.properties : baselineValues(getSoundMaterial(soundId)?.meta.properties ?? []),
+      visualProperties:
+        presetSettings?.visual.materialId === visualId
+          ? presetSettings.visual.properties
+          : baselineValues(
+              visualMaterials.find(({ meta }) => meta.id === visualId)?.meta.properties ?? [],
+            ),
+      soundProperties:
+        presetSettings?.sound?.materialId === soundId
+          ? presetSettings.sound.properties
+          : baselineValues(getSoundMaterial(soundId)?.meta.properties ?? []),
       bodyTrackingEnabled,
       intensity: presetSettings?.intensity ?? 1,
       volume: volume / 100,
@@ -236,7 +252,9 @@ export function CameraSetupScreen() {
           <div className={styles.previewStatus}>
             <StatusBadge status={status.badge} label={status.label} />
           </div>
-          {camera.cameraName ? <span className={styles.cameraName}>{camera.cameraName}</span> : null}
+          {camera.cameraName ? (
+            <span className={styles.cameraName}>{camera.cameraName}</span>
+          ) : null}
         </div>
 
         {camera.error ? (
@@ -294,13 +312,20 @@ export function CameraSetupScreen() {
           </span>
         </div>
         <p className={styles.sectionIntro}>
-          Choose materials and a comfortable listening level. Fine-tune their properties during Perform.
+          Choose materials and a comfortable listening level. Fine-tune their properties during
+          Perform.
         </p>
 
         <div className={styles.soundGrid}>
           <label className={styles.field}>
             <span>Visual Material</span>
-            <select value={visualId} onChange={(event) => { setVisualId(event.target.value); setPresetSettings(null); }}>
+            <select
+              value={visualId}
+              onChange={(event) => {
+                setVisualId(event.target.value);
+                setPresetSettings(null);
+              }}
+            >
               {visualMaterials.map((material) => (
                 <option key={material.meta.id} value={material.meta.id}>
                   {material.meta.name}
@@ -382,7 +407,10 @@ export function CameraSetupScreen() {
         <div className={styles.trackingSetup}>
           <div>
             <strong>Body tracking</strong>
-            <small>Focus motion tracking on the performer. When off, movement anywhere in the camera image can drive the response.</small>
+            <small>
+              Focus motion tracking on the performer. When off, movement anywhere in the camera
+              image can drive the response.
+            </small>
           </div>
           <Toggle
             label="Use body tracking"
@@ -392,22 +420,44 @@ export function CameraSetupScreen() {
           />
         </div>
         <PersonalPresets
-          initialSelectedId={new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('preset') ?? ''}
+          initialSelectedId={
+            new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('preset') ?? ''
+          }
           settings={{
-            visual: presetSettings?.visual.materialId === visualId ? presetSettings.visual : { materialId: visualId, materialVersion: visualMaterials.find(({ meta }) => meta.id === visualId)?.meta.version ?? 1, mapping: 'displacement', properties: baselineValues(getVisualMaterial(visualId)?.meta.properties ?? []) },
-            sound: presetSettings?.sound?.materialId === soundId ? presetSettings.sound : { materialId: soundId, materialVersion: getSoundMaterial(soundId)?.meta.version ?? 1, properties: baselineValues(getSoundMaterial(soundId)?.meta.properties ?? []) },
+            visual:
+              presetSettings?.visual.materialId === visualId
+                ? presetSettings.visual
+                : {
+                    materialId: visualId,
+                    materialVersion:
+                      visualMaterials.find(({ meta }) => meta.id === visualId)?.meta.version ?? 1,
+                    mapping: 'displacement',
+                    properties: baselineValues(getVisualMaterial(visualId)?.meta.properties ?? []),
+                  },
+            sound:
+              presetSettings?.sound?.materialId === soundId
+                ? presetSettings.sound
+                : {
+                    materialId: soundId,
+                    materialVersion: getSoundMaterial(soundId)?.meta.version ?? 1,
+                    properties: baselineValues(getSoundMaterial(soundId)?.meta.properties ?? []),
+                  },
             sensitivity: presetSettings?.sensitivity ?? 1,
             intensity: presetSettings?.intensity ?? 1,
             volume: volume / 100,
           }}
           onApply={(preset) => {
-            if (!getVisualMaterial(preset.visual.materialId)) throw new Error('This preset’s visual material is unavailable.');
-            if (preset.sound && !getSoundMaterial(preset.sound.materialId)) throw new Error('This preset’s sound material is unavailable.');
+            if (!getVisualMaterial(preset.visual.materialId))
+              throw new Error('This preset’s visual material is unavailable.');
+            if (preset.sound && !getSoundMaterial(preset.sound.materialId))
+              throw new Error('This preset’s sound material is unavailable.');
             setPresetSettings(preset);
             setVisualId(preset.visual.materialId);
             if (preset.sound) setSoundId(preset.sound.materialId);
             if (preset.volume !== undefined) setVolume(Math.round(preset.volume * 100));
-            return preset.sound ? undefined : 'Visual settings are ready. Katie’s grid sound remains saved; choose a sound material here.';
+            return preset.sound
+              ? undefined
+              : 'Visual settings are ready. Katie’s grid sound remains saved; choose a sound material here.';
           }}
         />
       </section>
@@ -416,7 +466,10 @@ export function CameraSetupScreen() {
         <div>
           <span className={styles.eyebrow}>Next step</span>
           <h2>Ready to perform?</h2>
-          <p>Your active camera stream continues into the workspace without another permission prompt.</p>
+          <p>
+            Your active camera stream continues into the workspace without another permission
+            prompt.
+          </p>
         </div>
         <Button
           variant="primary"
