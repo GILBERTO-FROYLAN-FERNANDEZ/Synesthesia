@@ -54,4 +54,23 @@ describe('buildLiveKineticSignature', () => {
       }),
     ).rejects.toThrow('grid changed');
   });
+eInput
+  it('interpolates direction across the angle wrap', async () => {
+    const first = frame(0, 1);
+    const second = frame(1, 1.05);
+    const third = frame(2, 1.1);
+    first.frame.features.direction = Math.PI - 0.1;
+    second.frame.features.direction = -Math.PI + 0.1;
+    third.frame.features.direction = -Math.PI + 0.1;
+
+    const signature = await buildLiveKineticSignature([first, second, third], {
+      width: 640,
+      height: 480,
+      nativeFps: null,
+      noiseFloor: 0.02,
+    });
+
+    expect(signature.features.direction).toHaveLength(3);
+    expect(Math.abs(signature.features.direction[1])).toBeCloseTo(Math.PI - 0.1, 5);
+  });
 });

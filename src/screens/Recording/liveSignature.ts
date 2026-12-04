@@ -7,6 +7,7 @@ import {
   type KineticSignature,
   type SignatureFeatures,
 } from '../../signature/types';
+import { lerpAngle } from '../../signature/sampler';
 import type { LiveRecordingFrame } from './liveRecordingTypes';
 
 const MAX_CONTIGUOUS_GAP_SEC = 0.25;
@@ -100,7 +101,10 @@ function resampleFrames(
         (a.field[value] ?? 0) + ((b.field[value] ?? 0) - (a.field[value] ?? 0)) * mix;
     }
     for (const name of FEATURE_NAMES) {
-      features[name][outputIndex] = a.features[name] + (b.features[name] - a.features[name]) * mix;
+      features[name][outputIndex] =
+        name === 'direction'
+          ? lerpAngle(a.features.direction, b.features.direction, mix)
+          : a.features[name] + (b.features[name] - a.features[name]) * mix;
     }
   }
 
