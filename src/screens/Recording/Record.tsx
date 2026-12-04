@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+/*
+Issues to resolve:
+- Should we automatically save every signature, or should we prompt the user to save it? Before or after viewing it?
+- Still need to add another button to specify optional length of recording, and automatically stop recording after that length.
+- Can we create a smaller popup window for the results of the recording screen so we don't have to redirect?
+- Please move to decisions once we've decided.
+*/
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { saveSignature } from '../../library';
 import { useLibraryStore } from '../../state/libraryStore';
@@ -7,7 +14,7 @@ import type { LiveRecordingFrame, LiveRecordingInput } from './liveRecordingType
 
 type RecordingStatus = 'idle' | 'recording' | 'paused' | 'building';
 
-export const Record: React.FC<{ capture: LiveRecordingInput }> = ({ capture }) => {
+export function Record({ capture }: { capture: LiveRecordingInput }) {
   const [status, setStatus] = useState<RecordingStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   const framesRef = useRef<LiveRecordingFrame[]>([]);
