@@ -12,10 +12,12 @@ import { useLibraryStore } from '../../state/libraryStore';
 import { buildLiveKineticSignature, type LiveCaptureDetails } from './liveSignature';
 import type { LiveRecordingFrame, LiveRecordingInput } from './liveRecordingTypes';
 
-type RecordingStatus = 'idle' | 'recording' | 'paused' | 'building';
+type RecordingStatus = 'idle' | 'starting' | 'recording' | 'paused' | 'building';
 
 export function Record({ capture }: { capture: LiveRecordingInput }) {
   const [status, setStatus] = useState<RecordingStatus>('idle');
+  const [startTimer, setStartTimer] = useState<number>(-1);
+  const [lengthLimit, setLengthLimit] = useState<number>(-1);
   const [error, setError] = useState<string | null>(null);
   const framesRef = useRef<LiveRecordingFrame[]>([]);
   const detailsRef = useRef<LiveCaptureDetails | null>(null);
@@ -119,32 +121,58 @@ export function Record({ capture }: { capture: LiveRecordingInput }) {
     }
   };
 
-  if (status === 'idle') {
-    return (
+  switch (status) {
+    case 'idle':
+      return (
       <>
         <button type="button" onClick={handleStart}>
           Start Recording
         </button>
+        <div>
+          <p>Start Timer (optional): &nbsp;</p>
+          <select>
+            <option value="-1">Start immediately</option>
+            <option value="3">3 seconds</option>
+            <option value="5">5 seconds</option>
+            <option value="10">10 seconds</option>
+          </select>
+        </div>
+        <div>
+          <p>Recording Length Limit (optional): &nbsp;</p>
+          <select>
+            <option value="-1">No limit</option>
+            <option value="10">10 seconds</option>
+            <option value="30">30 seconds</option>
+            <option value="60">1 minute</option>
+          </select>
+        </div>
+        
         {error ? <p role="alert">{error}</p> : null}
       </>
     );
+    case 'starting':
+      return <p role="status">Starting recording…</p>;
+    case 'building':
+      return <p role="status">Building signature…</p>;
+    case 'recording':
+    case 'paused':
+      return (
+        <>
+          <div>
+            <button type="button" onClick={handlePauseOrResume}>
+              {status === 'paused' ? 'Resume' : 'Pause'}
+            </button>
+            <button type="button" onClick={() => void handleStop()}>
+              Stop
+            </button>
+          </div>
+          {error ? <p role="alert">{error}</p> : null}
+        </>
+      );
+    
+    default:
+      throw new Error(`Unexpected recording status: ${status}`);
   }
-
-  if (status === 'building') return <p role="status">Building signature…</p>;
-
-  return (
-    <>
-      <div>
-        <button type="button" onClick={handlePauseOrResume}>
-          {status === 'paused' ? 'Resume' : 'Pause'}
-        </button>
-        <button type="button" onClick={() => void handleStop()}>
-          Stop
-        </button>
-      </div>
-      {error ? <p role="alert">{error}</p> : null}
-    </>
-  );
 };
 
 export default Record;
