@@ -1,3 +1,5 @@
+import { Record } from '../Recording/Record';
+import type { LiveRecordingInput } from '../Recording/liveRecordingTypes';
 import { mappingForVisual } from '../../materials/visual/movement';
 import { valuesAfterMaterialSwitch } from '../../engine/propertyModel';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -18,7 +20,6 @@ import { createLiveSampler, trackLiveVideo } from '../../signature/live';
 import { FALLBACK_QUALITY } from '../../studio/quality';
 import { StudioRuntime, type PictureProblem, type SoundProblem } from '../../studio/runtime';
 import { Button } from '../../ui/Button';
-import { Record } from '../Recording/Record';
 import { MaterialPicker } from '../../ui/MaterialPicker';
 import { PropertyPanel } from '../../ui/PropertyPanel';
 import { VisualMappingControl } from './VisualMappingControl';
@@ -26,11 +27,6 @@ import { visualMappingProperties } from '../../materials/visual/lines/properties
 import { Slider } from '../../ui/Slider';
 import { floorFromSensitivity, formatSensitivity } from '../Prepare/sensitivity';
 import styles from './Studio.module.css';
-import gridStyles from './SoundGrid/SoundGrid.module.css';
-import { SoundGridCamera } from './SoundGrid/SoundGridCamera';
-import { SoundGridPanel } from './SoundGrid/SoundGridPanel';
-import { useSoundGrid } from './SoundGrid/useSoundGrid';
-import type { LiveRecordingInput } from '../Recording/liveRecordingTypes';
 
 function initialComposition(): Composition {
   const composition = createComposition({
@@ -55,12 +51,11 @@ export function LiveStudioScreen() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [picture, setPicture] = useState<PictureProblem | null>(null);
   const [sound, setSound] = useState<SoundProblem | null>(null);
-  const [isRecordingActive, setIsRecordingActive] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const runtimeRef = useRef<StudioRuntime | null>(null);
-  const grid = useSoundGrid();
-  const gridEngine = grid.engine;
+
+  const [isRecordingActive, setIsRecordingActive] = useState(false);
   const frameListenerRef = useRef<LiveRecordingInput['onFrame']>(undefined);
 
   const recordingInput = useMemo<LiveRecordingInput>(
@@ -148,7 +143,6 @@ export function LiveStudioScreen() {
           (frame, onset, timestampSec) => {
             frameListenerRef.current?.({ frame, onset, timestampSec });
             source.update(frame, runtime.position, onset);
-            gridEngine.update(frame);
             if (!receivedMotion) {
               receivedMotion = true;
               setStatus('Live');
@@ -170,7 +164,7 @@ export function LiveStudioScreen() {
       runtimeRef.current = null;
       runtime.dispose();
     };
-  }, [initial, gridEngine]);
+  }, [initial]);
 
   useEffect(() => {
     runtimeRef.current?.setComposition(composition);
@@ -182,8 +176,8 @@ export function LiveStudioScreen() {
         <header className={styles.header}>
           <h1 id="live-title">Live Motion</h1>
           <p role="status">{cameraError ? 'Offline' : status}</p>
-          <Record capture={recordingInput} />
-          <Button onClick={() => navigate('/prepare')}>Back to Prepare</Button>
+          <Record capture={recordingInput} disabled={status !== 'Live' || !!cameraError} />
+          <Button disabled={isRecordingActive} onClick={() => navigate('/prepare')}>Back to Prepare</Button>
         </header>
         <div className={styles.stage}>
           <div ref={hostRef} className={styles.canvasHost} />
@@ -191,12 +185,9 @@ export function LiveStudioScreen() {
             ref={videoRef}
             muted
             playsInline
-            className={`${styles.liveCamera} ${grid.shown ? gridStyles.previewBehindGrid : ''}`}
+            className={styles.liveCamera}
             aria-label="Webcam preview"
           />
-          {grid.shown ? (
-            <SoundGridCamera engine={gridEngine} source={videoRef} showCamera={grid.showCamera} />
-          ) : null}
           {cameraError || picture ? (
             <p className={styles.pictureProblem} role="alert">
               {cameraError ?? 'Could not show this visual. Try choosing another material.'}
@@ -217,8 +208,18 @@ export function LiveStudioScreen() {
               setSensitivity(value);
             }}
           />
-          {/* Live Motion's sound is the sound grid; the sound materials stay muted here. */}
-          <SoundGridPanel grid={grid} disabled={cameraError !== null} />
+          <Button
+            disabled={cameraError !== null || isRecordingActive}
+            onClick={() => {
+              if (composition.mute.sound) runtimeRef.current?.play();
+              setComposition((current) => ({
+                ...current,
+                mute: { ...current.mute, sound: !current.mute.sound },
+              }));
+            }}
+          >
+            {composition.mute.sound ? 'Enable sound' : 'Mute sound'}
+          </Button>
           {sound && !composition.mute.sound ? <p role="status">Sound is unavailable.</p> : null}
           <section className={styles.section} aria-label="Visual mapping">
             <h2 className={styles.sectionTitle}>Mapping</h2>
@@ -279,7 +280,6 @@ export function LiveStudioScreen() {
             const field = composition[kind];
             const material = entries.find(({ meta }) => meta.id === field.materialId)?.meta;
             const label = kind === 'visual' ? 'Visual' : 'Sound';
-            if (kind === 'sound') return null; // Sound comes from the sound grid.
             return (
               <div className={styles.section} key={kind}>
                 <MaterialPicker

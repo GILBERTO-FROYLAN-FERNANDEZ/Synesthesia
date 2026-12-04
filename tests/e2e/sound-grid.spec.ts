@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 declare global {
   interface Window {
     spSoundGrid: {
-      engine: { isSounding: boolean };
+      engine: import('../../src/live/soundGrid').SoundGridEngine;
       frame(x: number, y: number, u: number, v: number): void;
     };
   }
@@ -24,7 +24,7 @@ test.describe('sound grid', () => {
     await expect(page.locator('[data-zone="2"]')).toHaveAttribute('data-active', '');
     await expect(page.locator('[data-zone="0"]')).not.toHaveAttribute('data-active', '');
 
-    await page.getByRole('switch', { name: 'Play the grid' }).check();
+    await page.getByRole('button', { name: 'Enable sound' }).click();
     await expect.poll(() => page.evaluate(() => window.spSoundGrid.engine.isSounding)).toBe(true);
 
     await page.getByRole('radio', { name: '4 × 4' }).click();

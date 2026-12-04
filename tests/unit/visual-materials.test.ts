@@ -23,8 +23,8 @@ import {
 import { WATER_PALETTE_BYTES } from '../../src/materials/visual/water/palettes';
 
 describe('visual material registry', () => {
-  it('defaults to Signature while keeping it out of the medium menu', () => {
-    expect(getVisualMaterial(DEFAULT_VISUAL_ID)?.meta.name).toBe('Signature');
+  it('defaults to Water while keeping Signature available for diagnostics', () => {
+    expect(getVisualMaterial(DEFAULT_VISUAL_ID)?.meta.name).toBe('Water');
     expect(getVisualMaterial(SIGNATURE_VIEW_ID)?.meta.name).toBe('Signature');
     const ids = listVisualMaterials().map((m) => m.meta.id);
     expect(new Set(ids).size).toBe(ids.length);

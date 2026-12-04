@@ -96,7 +96,7 @@ function Harness() {
       <div>
         <h1 style={{ fontSize: 20, margin: '0 0 8px' }}>Sound grid</h1>
         <p style={{ color: 'var(--color-mist)', margin: '0 0 16px' }}>
-          Move the pointer over the grid to play it. Turn on “Play the grid” first. Speed{' '}
+          Move the pointer over the grid to play it. Turn on “Enable sound” first. Speed{' '}
           {speed.toFixed(2)}
         </p>
         <video ref={noVideo} hidden />

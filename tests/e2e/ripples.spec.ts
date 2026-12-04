@@ -79,7 +79,7 @@ test('Ripples is a separate mapping and retains its width when switching mediums
     await page.getByRole('option', { name: new RegExp(`^${medium}`) }).click();
     await expect(mapping.getByRole('radio', { name: 'Ripples', exact: true })).toBeChecked();
     const properties = page.getByRole('group', { name: `${medium} visual properties` });
-    const more = properties.getByRole('button', { name: /^More/ });
+    const more = properties.getByRole('button', { name: 'Show more' });
     if (await more.count()) await more.click();
     await expect(
       properties.getByRole('slider', { name: 'Ripple size', exact: true }),

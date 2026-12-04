@@ -8,20 +8,25 @@ import { VISUAL_MATERIALS } from './visual';
 import { withVisualMapping } from './visual/mappedMaterial';
 const INSTALLED_VISUAL_MATERIALS = VISUAL_MATERIALS.map(withVisualMapping);
 
-/** The diagnostic "bare wake" view; selectable separately from the mediums. */
+/** Raw motion-field view kept for diagnostics and older saved compositions. */
 export const SIGNATURE_VIEW_ID = 'signature';
-export const DEFAULT_VISUAL_ID = SIGNATURE_VIEW_ID;
+export const DEFAULT_VISUAL_ID = 'water';
 export const DEFAULT_SOUND_ID = 'water';
 
 export function listVisualMaterials(mapping?: VisualMapping): readonly VisualMaterialEntry[] {
-  // Retain lookup support for saved Filaments compositions, but don't offer it
-  // in medium pickers or pools used to create new compositions.
+  // The redesigned Studio keeps Filaments available with its original response.
+  // Katie's newer mappings do not define Trail or Ripple for that material.
   return INSTALLED_VISUAL_MATERIALS.filter(
     (entry) =>
       entry.meta.id !== SIGNATURE_VIEW_ID &&
-      entry.meta.id !== 'filaments' &&
+      (entry.meta.id !== 'filaments' || mapping === 'displacement') &&
       !(mapping === 'ripples' && entry.meta.id === 'grass'),
   );
+}
+
+/** The five expressive materials; Signature is a diagnostic field view. */
+export function listCreativeVisualMaterials(): readonly VisualMaterialEntry[] {
+  return VISUAL_MATERIALS.filter((material) => material.meta.id !== SIGNATURE_VIEW_ID);
 }
 
 export function listSoundMaterials(): readonly SoundMaterialEntry[] {

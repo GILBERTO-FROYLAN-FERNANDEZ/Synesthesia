@@ -61,7 +61,7 @@ function resampleFrames(
   rows: number,
 ): { field: Float32Array; features: SignatureFeatures; frameCount: number } {
   const duration = timeline[timeline.length - 1] ?? 0;
-  const frameCount = Math.floor(duration * frameRate + 1e-6) + 1;
+  const frameCount = Math.min(Math.floor(MAX_CLIP_SECONDS * frameRate), Math.floor(duration * frameRate + 1e-6) + 1);
   if (frameCount < 2) throw new Error('Not enough movement frames to build a signature.');
   const valuesPerFrame = rows * cols * 2;
   const field = new Float32Array(frameCount * valuesPerFrame);

@@ -792,12 +792,6 @@ implementation follows the intent. To revisit with Freeman only if a material fe
   the canvas, the focus box on the movement's rectangle, opacity on screen, the frame at
   the playhead paused and playing, kept across Save, shown in Present, gone after a reload;
   a turned and mirrored clip, and Range; no slider for an imported signature).
-## 2026-12-03: Record Functionality within Live Studio
-- Recording was added within Live Studio.
-- Sensitivity is locked during recording to keep the captured threshold consistent.
-- Resamples irregular camera timestamps into a constant-rate, making it look smoother than
-  the actual live-motion was is.
-- Saves signature to local library and redirects to its Signature page.
 
 ## Pending
 - **Freeman's MacBook Pro:** model, year, chip, macOS and Chrome versions. Diagnostics' Copy
