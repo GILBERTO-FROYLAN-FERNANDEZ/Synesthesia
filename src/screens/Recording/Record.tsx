@@ -1,4 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { navigate } from '../../app/router';
+import { saveSignature } from '../../library';
+import { useLibraryStore } from '../../state/libraryStore';
 import { buildLiveKineticSignature, type LiveCaptureDetails } from './liveSignature';
 import type { LiveRecordingFrame, LiveRecordingInput } from './liveRecordingTypes';
 
@@ -96,7 +99,10 @@ export const Record: React.FC<{ capture: LiveRecordingInput }> = ({ capture }) =
     try {
       if (!detailsRef.current) throw new Error('Recording details are unavailable.');
       const signature = await buildLiveKineticSignature(framesRef.current, detailsRef.current);
+      const meta = await saveSignature(signature);
       console.log('KineticSignature', signature);
+      void useLibraryStore.getState().refresh();
+      navigate(`/signature/${encodeURIComponent(meta.id)}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not build the kinetic signature.');
     } finally {
