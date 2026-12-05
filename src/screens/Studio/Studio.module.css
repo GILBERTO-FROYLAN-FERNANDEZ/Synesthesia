@@ -1790,6 +1790,11 @@
   white-space: nowrap;
 }
 
+.versionWrap {
+  min-width: 0;
+  position: relative;
+}
+
 .versionCard {
   min-width: 0;
   height: 72px;
@@ -1817,6 +1822,30 @@
 .versionActive {
   border-color: var(--color-honey);
   color: var(--color-pearl);
+}
+
+.versionDelete {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--color-silt) 65%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-deep) 90%, transparent);
+  color: var(--color-pearl);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.versionDelete:hover {
+  border-color: var(--color-honey);
+  color: var(--color-honey);
 }
 
 .versionEmpty {

@@ -285,11 +285,7 @@ export function CameraSetupScreen() {
             <p className={styles.error} role="alert">
               {camera.error}
             </p>
-          ) : (
-            <p className={styles.cameraMessage} role="status">
-              {status.message}
-            </p>
-          )}
+          ) : null}
 
           <div className={styles.cameraSettings}>
             <label className={styles.field}>

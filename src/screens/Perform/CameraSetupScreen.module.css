@@ -81,7 +81,6 @@
 .preview {
   position: relative;
   width: 100%;
-  max-width: 420px;
   margin-inline: auto;
   aspect-ratio: 16 / 9;
   overflow: hidden;

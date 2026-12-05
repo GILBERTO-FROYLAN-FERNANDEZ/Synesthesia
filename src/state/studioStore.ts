@@ -230,6 +230,7 @@ export interface StudioState {
   undo: () => void;
   redo: () => void;
   storeSnapshot: (slot: SnapshotSlot) => void;
+  deleteSnapshot: (slot: SnapshotSlot) => void;
   recallSnapshot: (slot: SnapshotSlot) => void;
 
   rename: (name: string) => void;
@@ -758,6 +759,16 @@ export const useStudioStore = create<StudioState>()((set, get) => {
         snapshots: { ...s.snapshots, [slot]: structuredClone(state) },
         activeSlot: slot,
       }));
+    },
+    deleteSnapshot: (slot) => {
+      set((s) => {
+        const snapshots = { ...s.snapshots };
+        delete snapshots[slot];
+        return {
+          snapshots,
+          activeSlot: s.activeSlot === slot ? null : s.activeSlot,
+        };
+      });
     },
     recallSnapshot: (slot) => {
       const snap = get().snapshots[slot];

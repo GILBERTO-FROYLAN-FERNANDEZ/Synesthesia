@@ -408,9 +408,6 @@ export function StudioTransport() {
         <div className={styles.timelineHeading}>
           <div>
             <strong>Clip layers</strong>
-            <span>
-              Drag clips to move · drag edges to trim · changes affect playback and export
-            </span>
           </div>
           <button type="button" disabled title="Multi-clip editing is not available in this Studio">
             + Add clip
@@ -460,16 +457,30 @@ export function StudioTransport() {
       </div>
 
       <div className={styles.versions} role="group" aria-label="Versions">
-        <p className={styles.versionHelp}>A–D: session snapshots · click + to store</p>
         {SLOTS.map((slot) => (
-          <VersionCard
-            key={slot}
-            slot={slot}
-            snapshot={snapshots[slot]}
-            selected={selectedSlot === slot}
-            active={active === slot}
-            onSelect={(event) => selectVersion(slot, event)}
-          />
+          <div className={styles.versionWrap} key={slot}>
+            <VersionCard
+              slot={slot}
+              snapshot={snapshots[slot]}
+              selected={selectedSlot === slot}
+              active={active === slot}
+              onSelect={(event) => selectVersion(slot, event)}
+            />
+            {snapshots[slot] ? (
+              <button
+                type="button"
+                className={styles.versionDelete}
+                aria-label={`Delete Version ${slot}`}
+                title={`Delete Version ${slot}`}
+                onClick={() => {
+                  store().deleteSnapshot(slot);
+                  if (selectedSlot === slot) setSelectedSlot(null);
+                }}
+              >
+                ×
+              </button>
+            ) : null}
+          </div>
         ))}
       </div>
 
