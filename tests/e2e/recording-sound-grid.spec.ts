@@ -4,7 +4,6 @@ test.use({
   permissions: ['camera'],
   launchOptions: {
     args: [
-      '--autoplay-policy=no-user-gesture-required',
       '--enable-unsafe-swiftshader',
       '--use-fake-device-for-media-stream',
       '--use-fake-ui-for-media-stream',
@@ -18,13 +17,20 @@ test('Sound Grid controls and motion recording work in redesigned Perform', asyn
   page.on('pageerror', (error) => errors.push(error.message));
 
   await page.goto('./#/perform');
+  const cameraPanel = page.getByRole('region', { name: 'Camera Preview' });
+  const cameraBox = await cameraPanel.locator('video').locator('..').boundingBox();
+  expect(cameraBox?.width).toBeLessThanOrEqual(640);
+  await expect(page.getByRole('region', { name: 'Sound Setup' }).getByRole('region', { name: 'My Presets' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Presets', exact: true }).getByRole('region', { name: 'My Presets' })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Enable Camera' }).click();
   await page.getByRole('button', { name: /Start Performance/ }).click();
   await expect(page.getByRole('button', { name: 'Record', exact: true })).toBeEnabled({ timeout: 30_000 });
 
   await page.getByRole('radiogroup', { name: 'Material properties' }).getByRole('radio', { name: 'Sound' }).click();
   await expect(page.getByRole('radiogroup', { name: 'Sound source' }).getByRole('radio', { name: 'Movement Notes' })).toBeChecked();
-  await page.getByRole('button', { name: 'Enable sound' }).click();
   await expect(page.getByText('Sound enabled · move to play')).toBeVisible();
   await page.getByRole('radiogroup', { name: 'Grid size' }).getByRole('radio', { name: '4 × 4' }).click();
   await expect(page.locator('[data-zone]')).toHaveCount(16);
@@ -60,7 +66,6 @@ test('Sound Grid remains available in a generated performance recording', async 
   await expect(page.getByRole('button', { name: 'Record', exact: true })).toBeEnabled({ timeout: 30_000 });
   await page.getByRole('radiogroup', { name: 'Material properties' }).getByRole('radio', { name: 'Sound' }).click();
   await expect(page.getByRole('radiogroup', { name: 'Sound source' }).getByRole('radio', { name: 'Movement Notes' })).toBeChecked();
-  await page.getByRole('button', { name: 'Enable sound' }).click();
   await expect(page.getByText('Sound enabled · move to play')).toBeVisible();
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   await page.getByRole('button', { name: /Record Performance/ }).click();

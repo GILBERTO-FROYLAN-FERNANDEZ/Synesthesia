@@ -15,7 +15,7 @@ export interface SoundGridControls {
   /** Camera image under the grid. */
   showCamera: boolean;
   setShowCamera: (show: boolean) => void;
-  /** Grid sound on. Turning it on must come from a click (autoplay policy). */
+  /** Grid sound on. In Perform, the Start Performance click activates it by default. */
   sounding: boolean;
   setSounding: (sounding: boolean) => void;
   error: string | null;

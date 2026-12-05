@@ -41,6 +41,7 @@
 
 .cameraPanel,
 .soundPanel,
+.presetsPanel,
 .startPanel {
   border: 1px solid color-mix(in srgb, var(--color-silt) 45%, transparent);
   border-radius: var(--radius-lg);
@@ -69,8 +70,9 @@
 .preview {
   position: relative;
   width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
   aspect-ratio: 16 / 9;
-  max-height: 62vh;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--color-silt) 60%, transparent);
   border-radius: var(--radius-md);
@@ -260,6 +262,16 @@
   padding: var(--space-5);
 }
 
+.presetsPanel {
+  padding: var(--space-5);
+}
+
+.presetsPanel > section {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
 .soundReady {
   padding: var(--space-1) var(--space-3);
   border: 1px solid color-mix(in srgb, var(--color-water) 42%, transparent);
@@ -360,6 +372,7 @@
 
   .cameraPanel,
   .soundPanel,
+  .presetsPanel,
   .startPanel {
     padding: var(--space-4);
   }

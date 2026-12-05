@@ -148,6 +148,7 @@ export function PerformanceScreen() {
       runtime = new LivePerformanceRuntime(video, canvas, session.stream, grid.engine);
       runtimeRef.current = runtime;
       runtime.setGridMode(gridMode);
+      if (gridMode && !settingsRef.current.muted) grid.setSounding(true);
       runtime.onActivity = setSoundActive;
       runtime.onTrackingState = (state) => {
         setTrackingState(state);
@@ -253,6 +254,7 @@ export function PerformanceScreen() {
     setGridMode(enabled);
     if (enabled) usedGridRef.current = true;
     if (!enabled) grid.setSounding(false);
+    else if (!settingsRef.current.muted && !grid.sounding) grid.setSounding(true);
     runtimeRef.current?.setGridMode(enabled);
     if (enabled) setInspectorTab(1);
   };
@@ -352,7 +354,7 @@ export function PerformanceScreen() {
       ...(preset.volume !== undefined ? { volume: preset.volume } : {}),
     });
     setVisualNotice(visual.fallbackFrom ? 'Preset visual needed a graphics fallback on this device.' : null);
-    return preset.soundGrid ? 'Applied visual settings and Movement Notes. Enable sound to play the notes.' : undefined;
+    return preset.soundGrid ? 'Applied visual settings and Movement Notes.' : undefined;
   };
 
   const startVideoRecording = (includeSource: boolean): Promise<boolean> => {

@@ -168,7 +168,7 @@ test('reads Katie version-one grid presets without replacing their grid data', a
   await page.getByRole('button', { name: 'Use in Perform' }).click();
   await expect(page.getByLabel('Saved preset')).toContainText('Katie grid');
   await expect(
-    page.getByText('This preset includes Movement Notes settings. Perform can play them after you enable sound.'),
+    page.getByText('This preset includes Movement Notes settings. Perform plays them when sound is enabled.'),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Enable Camera' }).click();
   await page.getByRole('button', { name: /Start Performance/ }).click();

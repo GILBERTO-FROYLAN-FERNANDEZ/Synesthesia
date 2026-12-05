@@ -37,7 +37,7 @@ export function SoundGridPanel({ grid, disabled = false, showStart = true }: Sou
       <h2 id="sound-grid-title" className={styles.title}>
         Movement Notes
       </h2>
-      <p className={styles.hint}>1. Enable sound. 2. Move across the camera zones. 3. Adjust the instrument below. Each moving zone plays its own note; several zones can sound together.</p>
+      <p className={styles.hint}>Move across the camera zones to play notes, then shape the instrument below. If sound is off, choose Enable sound.</p>
       {showStart ? <Button variant="primary" disabled={disabled || grid.starting} onClick={() => grid.setSounding(!grid.sounding)}>
         {grid.starting ? 'Starting sound…' : grid.sounding ? 'Disable sound' : 'Enable sound'}
       </Button> : null}

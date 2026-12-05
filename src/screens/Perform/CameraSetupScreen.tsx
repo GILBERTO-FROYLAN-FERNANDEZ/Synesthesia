@@ -422,6 +422,9 @@ export function CameraSetupScreen() {
             onChange={setBodyTrackingEnabled}
           />
         </div>
+      </section>
+
+      <section className={styles.presetsPanel} aria-label="Presets">
         <PersonalPresets
           initialSelectedId={
             new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('preset') ?? ''
@@ -459,7 +462,7 @@ export function CameraSetupScreen() {
             if (preset.sound) setSoundId(preset.sound.materialId);
             if (preset.volume !== undefined) setVolume(Math.round(preset.volume * 100));
             return preset.soundGrid
-              ? 'Movement Notes settings are ready for Perform. Enable sound there to play the notes.'
+              ? 'Movement Notes settings are ready for Perform.'
               : undefined;
           }}
         />

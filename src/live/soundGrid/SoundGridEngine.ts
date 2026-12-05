@@ -11,8 +11,8 @@
  * movement to sound, plus the tracker's own delay). Nothing here is part of a composition or
  * a render, so the determinism rules don't apply; it lives outside the deterministic folders.
  *
- * Sound starts only after `start()`, which must be called from a user gesture (Chrome's
- * autoplay policy). Before that, `update` still measures the zones, so the grid overlay can
+ * Sound starts only after `start()`, following a user gesture such as Start Performance or
+ * Enable sound (Chrome's autoplay policy). Before that, `update` still measures the zones, so the grid overlay can
  * show movement silently.
  */
 import { cachedImpulseResponse } from '../../materials/sound/shared/impulse';
