@@ -71,6 +71,9 @@ test('saves a current preset, reopens it in Perform, and includes it in backup',
   await page.getByRole('button', { name: 'Enable Camera' }).click();
   await page.getByRole('button', { name: /Start Performance/ }).click();
   await expect(page.getByLabel('Saved preset')).toContainText('Golden pulse');
+  await expect(page.getByText('Honey visual · Movement Notes')).toBeVisible();
+  await page.getByRole('radiogroup', { name: 'Material properties' }).getByRole('radio', { name: 'Sound' }).click();
+  await page.getByRole('radiogroup', { name: 'Sound source' }).getByRole('radio', { name: 'Sound Materials' }).click();
   await expect(page.getByText('Honey visual · Pulse sound')).toBeVisible();
   const livePresets = page.getByRole('region', { name: 'My Presets' });
   const select = await livePresets.getByLabel('Saved preset').boundingBox();
@@ -165,10 +168,10 @@ test('reads Katie version-one grid presets without replacing their grid data', a
   await page.getByRole('button', { name: 'Use in Perform' }).click();
   await expect(page.getByLabel('Saved preset')).toContainText('Katie grid');
   await expect(
-    page.getByText('This preset includes Sound Grid settings. Perform can play them after you enable sound.'),
+    page.getByText('This preset includes Movement Notes settings. Perform can play them after you enable sound.'),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Enable Camera' }).click();
   await page.getByRole('button', { name: /Start Performance/ }).click();
   await page.getByRole('radiogroup', { name: 'Material properties' }).getByRole('radio', { name: 'Sound' }).click();
-  await expect(page.getByRole('radiogroup', { name: 'Sound source' }).getByRole('radio', { name: 'Sound Grid' })).toBeChecked();
+  await expect(page.getByRole('radiogroup', { name: 'Sound source' }).getByRole('radio', { name: 'Movement Notes' })).toBeChecked();
 });

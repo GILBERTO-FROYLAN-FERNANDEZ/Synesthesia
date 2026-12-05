@@ -156,9 +156,10 @@ export class LivePerformanceRuntime {
     this.audio = new AudioEngine({ context: this.context, destination: this.output, masterGain: 1 });
     this.tracker = new LiveMotionTracker(video);
     this.sampler = new LiveSampler(this.tracker.latest);
-    this.tracker.onFrame = (frame, onset) => {
+    this.tracker.onFrame = (frame, onset, points) => {
       this.sampler.frame = scaledMotionFrame(frame, this.intensity);
-      grid?.update(this.sampler.frame);
+      if (points) grid?.updatePoints(points, video.videoWidth / video.videoHeight || 1, false, this.intensity);
+      else grid?.update(this.sampler.frame);
       this.audio.timelineChanged();
       this.updateActivity(this.activity.update(frame.features.energy, performance.now(), this.sensitivity));
       this.onMotion?.(frame, onset);

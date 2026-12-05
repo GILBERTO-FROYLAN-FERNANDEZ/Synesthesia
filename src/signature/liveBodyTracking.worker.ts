@@ -5,7 +5,7 @@ import { rgbaToGray } from './frameGeometry';
 import { applySoftThreshold } from './noiseFloor';
 import { FarnebackFlow, loadOpenCv } from './opencv';
 import { gridSize, poolFlow } from './pool';
-import type { LiveBodyTrackingResponse } from './liveBodyTrackingTypes';
+import { BODY_PLAYING_LANDMARKS, type BodyTrackingPoint, type LiveBodyTrackingResponse } from './liveBodyTrackingTypes';
 import type * as TasksVision from '@mediapipe/tasks-vision';
 import {
   DEFAULT_FARNEBACK,
@@ -50,7 +50,14 @@ self.onmessage = async ({ data }: MessageEvent<LiveBodyTrackingFrameRequest>) =>
     const frame = new ImageData(data.rgba, data.width, data.height);
     const res = poseLandmarker.detectForVideo(frame, data.timestamp * 1000);
     const masks = createMasksFromLandmarks(res);
-    await computeSignatureFrame(data, masks);
+    const landmarks = res.landmarks?.[0] ?? [];
+    const points: BodyTrackingPoint[] = BODY_PLAYING_LANDMARKS.map((index) => {
+      const point = landmarks[index];
+      return point && Number.isFinite(point.x) && Number.isFinite(point.y)
+        ? { x: point.x, y: point.y, visibility: point.visibility ?? 1 }
+        : { x: 0, y: 0, visibility: 0 };
+    });
+    await computeSignatureFrame(data, masks, points);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     console.error('Worker exception:', error);
@@ -112,7 +119,7 @@ function createMasksFromLandmarks(res: PoseLandmarkerResult): Uint8Array<ArrayBu
  * @param masks - Array of segmentation masks
  * @param data - Live body tracking frame request
  */
-async function computeSignatureFrame(data: LiveBodyTrackingFrameRequest, masks: readonly Uint8Array[]): Promise<void> {
+async function computeSignatureFrame(data: LiveBodyTrackingFrameRequest, masks: readonly Uint8Array[], points: BodyTrackingPoint[]): Promise<void> {
   const { width, height, timestamp, rgba, opencvUrl, noiseFloor } = data;
 
   const gray = new Uint8Array(width * height);
@@ -134,7 +141,7 @@ async function computeSignatureFrame(data: LiveBodyTrackingFrameRequest, masks: 
   previousTime = timestamp;
   const flow = tracker.push(gray);
   if (!flow || !history) {
-    self.postMessage({ frame: null } satisfies LiveBodyTrackingResponse);
+    self.postMessage({ frame: null, points } satisfies LiveBodyTrackingResponse);
     return;
   }
 
@@ -174,6 +181,6 @@ async function computeSignatureFrame(data: LiveBodyTrackingFrameRequest, masks: 
     }
   }
   const frame: SignatureFrame = { t: 0, cols, rows, field, features, normalized, inTail: false };
-  const response: LiveBodyTrackingResponse = { frame, onset: series.onsets.includes(frameCount - 1) };
+  const response: LiveBodyTrackingResponse = { frame, onset: series.onsets.includes(frameCount - 1), points };
   self.postMessage(response, { transfer: [field.buffer] });
 }

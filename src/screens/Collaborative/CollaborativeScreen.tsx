@@ -525,7 +525,7 @@ export function CollaborativeScreen({ returnStudioId }: CollaborativeScreenProps
             <div className={styles.outputStatus}>
               <span>{live ? runtimeReady ? 'Live camera response' : 'Ambient preview' : 'Stopped'}</span>
               <strong>
-                {gridMode ? !grid.sounding ? 'Sound Grid · off' : muted ? 'Sound Grid · muted' : `${grid.activeCount} moving zones` : activeRegion === null
+                {gridMode ? !grid.sounding ? 'Movement Notes · off' : muted ? 'Movement Notes · muted' : `${grid.activeCount} moving zones` : activeRegion === null
                   ? camera.state === 'connected' ? 'Waiting for movement' : 'Camera not connected'
                   : `${REGION_NAMES[activeRegion]} · ${activeMaterial?.meta.name ?? 'Water'}`}
               </strong>
@@ -554,7 +554,7 @@ export function CollaborativeScreen({ returnStudioId }: CollaborativeScreenProps
           <SegmentedControl
             label="Collaborator controls"
             hideLabel
-            options={['Sound Grid', 'Material Mapping', 'Material Mix']}
+            options={['Movement Notes', 'Sound Materials', 'Sound Mix']}
             value={tab}
             onChange={chooseTab}
             disabled={!live}
@@ -568,7 +568,7 @@ export function CollaborativeScreen({ returnStudioId }: CollaborativeScreenProps
             </>
           ) : tab === 1 ? (
             <div className={styles.mappingTab}>
-              <p className={styles.trackingNote}>Legacy material mapping: plays one region at a time. Choose Sound Grid for simultaneous notes.</p>
+              <p className={styles.trackingNote}>Assign a sound material to each region. Movement Notes can play several notes at once.</p>
               <div className={styles.manualMode}>
                 <Toggle
                   label="Manual test mode"

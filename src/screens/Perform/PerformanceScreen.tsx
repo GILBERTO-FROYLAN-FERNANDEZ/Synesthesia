@@ -92,7 +92,7 @@ export function PerformanceScreen() {
   const [runtimeReady, setRuntimeReady] = useState(false);
   const [recordingOverlay, setRecordingOverlay] = useState<HTMLDivElement | null>(null);
   const grid = useSoundGrid(session?.settings.soundGrid);
-  const [gridMode, setGridMode] = useState(session?.settings.liveSoundSource === 'grid');
+  const [gridMode, setGridMode] = useState(session?.settings.liveSoundSource !== 'material');
   const usedGridRef = useRef(gridMode);
   const recordingInput = useMemo<LiveRecordingInput>(() => ({
     getVideoElement: () => videoRef.current,
@@ -352,7 +352,7 @@ export function PerformanceScreen() {
       ...(preset.volume !== undefined ? { volume: preset.volume } : {}),
     });
     setVisualNotice(visual.fallbackFrom ? 'Preset visual needed a graphics fallback on this device.' : null);
-    return preset.soundGrid ? 'Applied visual settings and Sound Grid. Enable sound to play the grid.' : undefined;
+    return preset.soundGrid ? 'Applied visual settings and Movement Notes. Enable sound to play the notes.' : undefined;
   };
 
   const startVideoRecording = (includeSource: boolean): Promise<boolean> => {
@@ -554,7 +554,7 @@ export function PerformanceScreen() {
             <div>
               <span className={styles.eyebrow}>Live output</span>
               <strong>{getVisualMaterial(settings.visualId)?.meta.name ?? 'Visual'} response</strong>
-              <small>{getVisualMaterial(settings.visualId)?.meta.name} visual · {gridMode ? 'Sound Grid' : `${getSoundMaterial(settings.soundId)?.meta.name} sound`}</small>
+              <small>{getVisualMaterial(settings.visualId)?.meta.name} visual · {gridMode ? 'Movement Notes' : `${getSoundMaterial(settings.soundId)?.meta.name} sound`}</small>
             </div>
             <div className={styles.stageActions}>
               <button
@@ -572,7 +572,7 @@ export function PerformanceScreen() {
           </div>
           <div ref={stageRef} className={styles.canvasHost}><div ref={setRecordingOverlay} className={styles.recordingOverlay} /></div>
           <div className={styles.stageLabel}>
-            {getVisualMaterial(settings.visualId)?.meta.name} · {gridMode ? 'Sound Grid' : getSoundMaterial(settings.soundId)?.meta.name}
+            {getVisualMaterial(settings.visualId)?.meta.name} · {gridMode ? 'Movement Notes' : getSoundMaterial(settings.soundId)?.meta.name}
           </div>
         </div>
         <aside
@@ -609,7 +609,7 @@ export function PerformanceScreen() {
             value={inspectorTab}
             onChange={setInspectorTab}
           />
-          {!editingVisual ? <SegmentedControl label="Sound source" options={['Sound Grid', 'Material']} value={gridMode ? 0 : 1} onChange={chooseSoundMode} /> : null}
+          {!editingVisual ? <SegmentedControl label="Sound source" options={['Movement Notes', 'Sound Materials']} value={gridMode ? 0 : 1} onChange={chooseSoundMode} /> : null}
           {!editingVisual && gridMode ? <SoundGridPanel grid={grid} disabled={!runtimeReady || busy} /> : <>
           <p className={styles.inspectorHint} title="The left sliders affect the whole performance. These sliders shape only the selected visual or sound material.">
             {diagnosticVisual ? 'Showing the motion field for diagnostics.' : editingVisual ? 'Shape the current visual. Move to see the effect.' : 'Shape the current sound. Move or test it to hear the effect.'}

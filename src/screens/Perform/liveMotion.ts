@@ -3,6 +3,7 @@ import { computeFeatures, spatialFeatures } from '../../signature/features';
 import { finalizeSignature } from '../../library/signatures';
 import { DEFAULT_FARNEBACK, FEATURE_NAMES, type SignatureFrame } from '../../signature/types';
 import { trackLiveBodyTrackingVideo } from '../../signature/liveBodyTracking';
+import type { BodyTrackingPoint } from '../../signature/liveBodyTrackingTypes';
 
 const WIDTH = 160;
 const HEIGHT = 90;
@@ -66,7 +67,7 @@ export class LiveMotionTracker {
   private running = false;
   private bodyTrackingEnabled = true;
   private bodyFrames = 0;
-  onFrame: ((frame: SignatureFrame, onset: boolean) => void) | null = null;
+  onFrame: ((frame: SignatureFrame, onset: boolean, points?: readonly BodyTrackingPoint[]) => void) | null = null;
   onTrackingState: ((state: LiveTrackingState) => void) | null = null;
 
   constructor(video: HTMLVideoElement) {
@@ -128,7 +129,7 @@ export class LiveMotionTracker {
       this.stopBodyTracking = trackLiveBodyTrackingVideo(
         this.video,
         () => 0.002 / this.sensitivity,
-        (frame) => {
+        (frame, _workerOnset, points) => {
           if (!this.running || !this.bodyTrackingEnabled) return;
           window.clearTimeout(this.bodyTimeout);
           this.bodyTimeout = window.setTimeout(
@@ -146,7 +147,7 @@ export class LiveMotionTracker {
           const onset = frame.features.surge > 0.12 && frame.features.peak > 0.01
             && this.current.t - this.lastOnset > 0.1;
           if (onset) this.lastOnset = this.current.t;
-          this.onFrame?.(this.current, onset);
+          this.onFrame?.(this.current, onset, points);
         },
         (reason) => this.useBlockTracker(reason),
       );

@@ -35,7 +35,7 @@ export function SoundGridPanel({ grid, disabled = false, showStart = true }: Sou
   return (
     <section className={styles.panel} aria-labelledby="sound-grid-title">
       <h2 id="sound-grid-title" className={styles.title}>
-        Sound grid
+        Movement Notes
       </h2>
       <p className={styles.hint}>1. Enable sound. 2. Move across the camera zones. 3. Adjust the instrument below. Each moving zone plays its own note; several zones can sound together.</p>
       {showStart ? <Button variant="primary" disabled={disabled || grid.starting} onClick={() => grid.setSounding(!grid.sounding)}>
@@ -44,7 +44,7 @@ export function SoundGridPanel({ grid, disabled = false, showStart = true }: Sou
       <p className={styles.status} role="status">{grid.starting ? 'Starting audio…' : grid.sounding ? 'Sound enabled · move to play' : 'Sound is off · enable sound to begin'}</p>
       {grid.error ? <p className={styles.error} role="alert">{grid.error}</p> : null}
       <h3 className={styles.sectionHeading}>Movement &amp; mapping</h3>
-      <Toggle label="Show sound grid" checked={grid.shown} accent="water" disabled={disabled} onChange={grid.setShown} description="Hide the visual overlay without turning sound off." />
+      <Toggle label="Show note grid" checked={grid.shown} accent="water" disabled={disabled} onChange={grid.setShown} description="Hide the visual overlay without turning sound off." />
       <Toggle label="Show camera under grid" checked={grid.showCamera} accent="water" disabled={disabled || !grid.shown} onChange={grid.setShowCamera} />
       <p className={styles.hint}>Lit cells show movement. Low notes are at the bottom; high notes at the top.</p>
       <SegmentedControl

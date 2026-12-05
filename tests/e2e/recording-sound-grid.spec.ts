@@ -23,14 +23,14 @@ test('Sound Grid controls and motion recording work in redesigned Perform', asyn
   await expect(page.getByRole('button', { name: 'Record', exact: true })).toBeEnabled({ timeout: 30_000 });
 
   await page.getByRole('radiogroup', { name: 'Material properties' }).getByRole('radio', { name: 'Sound' }).click();
-  await page.getByRole('radiogroup', { name: 'Sound source' }).getByRole('radio', { name: 'Sound Grid' }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Sound source' }).getByRole('radio', { name: 'Movement Notes' })).toBeChecked();
   await page.getByRole('button', { name: 'Enable sound' }).click();
   await expect(page.getByText('Sound enabled · move to play')).toBeVisible();
   await page.getByRole('radiogroup', { name: 'Grid size' }).getByRole('radio', { name: '4 × 4' }).click();
   await expect(page.locator('[data-zone]')).toHaveCount(16);
-  await page.getByRole('switch', { name: 'Show sound grid' }).uncheck();
+  await page.getByRole('switch', { name: 'Show note grid' }).uncheck();
   await expect(page.locator('[data-zone]')).toHaveCount(0);
-  await page.getByRole('switch', { name: 'Show sound grid' }).check();
+  await page.getByRole('switch', { name: 'Show note grid' }).check();
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
@@ -59,7 +59,7 @@ test('Sound Grid remains available in a generated performance recording', async 
   await page.getByRole('button', { name: /Start Performance/ }).click();
   await expect(page.getByRole('button', { name: 'Record', exact: true })).toBeEnabled({ timeout: 30_000 });
   await page.getByRole('radiogroup', { name: 'Material properties' }).getByRole('radio', { name: 'Sound' }).click();
-  await page.getByRole('radiogroup', { name: 'Sound source' }).getByRole('radio', { name: 'Sound Grid' }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Sound source' }).getByRole('radio', { name: 'Movement Notes' })).toBeChecked();
   await page.getByRole('button', { name: 'Enable sound' }).click();
   await expect(page.getByText('Sound enabled · move to play')).toBeVisible();
   await page.getByRole('button', { name: 'Record', exact: true }).click();
@@ -68,5 +68,44 @@ test('Sound Grid remains available in a generated performance recording', async 
   await page.waitForTimeout(1_200);
   await page.getByRole('button', { name: 'Review & Save' }).click();
   await expect(page.getByRole('button', { name: 'Download generated video' })).toBeVisible();
-  await expect(page.getByText(/Sound Grid is a live instrument/)).toBeVisible();
+  await expect(page.getByText(/Movement Notes is a live instrument/)).toBeVisible();
+});
+
+test('visible head and limb landmarks drive Movement Notes without camera flow', async ({ page }) => {
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker;
+    function mockWorker(url: string | URL, options?: WorkerOptions): Worker {
+      if (!String(url).includes('liveBodyTracking.worker')) return new NativeWorker(url, options);
+      let step = 0;
+      const worker = {
+        onmessage: null as ((event: MessageEvent) => void) | null,
+        onerror: null,
+        postMessage() {
+          step++;
+          const features = {
+            energy: 0, peak: 0, flowX: 0, flowY: 0, direction: 0,
+            coherence: 0, divergence: 0, curl: 0, acceleration: 0, surge: 0,
+            jerk: 0, continuity: 1, density: 0, centroidX: 0.5,
+            centroidY: 0.5, spread: 0,
+          };
+          const points = [
+            { x: step % 2 ? 0.15 : 0.3, y: 0.15, visibility: 1 },
+            { x: step % 2 ? 0.7 : 0.85, y: 0.75, visibility: 1 },
+          ];
+          window.setTimeout(() => worker.onmessage?.(new MessageEvent('message', {
+            data: { frame: { t: 0, cols: 16, rows: 9, field: new Float32Array(288), features, normalized: features, inTail: false }, points },
+          })), 0);
+        },
+        terminate() {},
+      };
+      return worker as unknown as Worker;
+    }
+    Object.defineProperty(window, 'Worker', { configurable: true, value: mockWorker });
+  });
+  await page.goto('./#/perform');
+  await page.getByRole('button', { name: 'Enable Camera' }).click();
+  await page.getByRole('button', { name: /Start Performance/ }).click();
+  await page.getByRole('radiogroup', { name: 'Material properties' }).getByRole('radio', { name: 'Sound' }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Sound source' }).getByRole('radio', { name: 'Movement Notes' })).toBeChecked();
+  await expect(page.locator('[data-zone][data-active]').first()).toBeVisible({ timeout: 15_000 });
 });

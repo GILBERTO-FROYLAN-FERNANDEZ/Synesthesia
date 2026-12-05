@@ -130,7 +130,7 @@ export function PersonalPresets({
       </Button>
       {selected?.preset.settings.soundGrid && (
         <small className={styles.note}>
-          This preset includes Sound Grid settings. Perform can play them after you enable sound.
+          This preset includes Movement Notes settings. Perform can play them after you enable sound.
         </small>
       )}
       {message && (

@@ -124,7 +124,7 @@ export function SoundGridCamera({
         <div
           className={styles.zones}
           role="img"
-          aria-label={`Sound grid, ${shape.cols} by ${shape.rows} zones`}
+          aria-label={`Movement Notes grid, ${shape.cols} by ${shape.rows} zones`}
           style={{
             gridTemplateColumns: `repeat(${shape.cols}, 1fr)`,
             gridTemplateRows: `repeat(${shape.rows}, 1fr)`,

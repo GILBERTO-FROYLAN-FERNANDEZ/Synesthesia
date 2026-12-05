@@ -214,7 +214,7 @@ export function CameraSetupScreen() {
       muted,
       sensitivity: presetSettings?.sensitivity ?? 1,
       recordSource: false,
-      liveSoundSource: presetSettings?.soundGrid ? 'grid' : 'material',
+      liveSoundSource: 'grid',
       soundGrid: playableSoundGridSettings(presetSettings?.soundGrid),
     });
     navigate('/perform/live');
@@ -315,8 +315,8 @@ export function CameraSetupScreen() {
           </span>
         </div>
         <p className={styles.sectionIntro}>
-          Choose materials and a comfortable listening level. Fine-tune their properties during
-          Perform.
+          Movement Notes plays by default in Perform. Choose a sound material here to preview it
+          or use it later in Sound Materials; set a comfortable listening level before starting.
         </p>
 
         <div className={styles.soundGrid}>
@@ -459,7 +459,7 @@ export function CameraSetupScreen() {
             if (preset.sound) setSoundId(preset.sound.materialId);
             if (preset.volume !== undefined) setVolume(Math.round(preset.volume * 100));
             return preset.soundGrid
-              ? 'Sound Grid settings are ready for Perform. Enable sound there to play the grid.'
+              ? 'Movement Notes settings are ready for Perform. Enable sound there to play the notes.'
               : undefined;
           }}
         />

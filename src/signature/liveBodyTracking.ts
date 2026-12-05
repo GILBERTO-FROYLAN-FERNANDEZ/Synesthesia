@@ -1,5 +1,5 @@
 import { analysisSize } from './frameGeometry';
-import type { LiveBodyTrackingResponse } from './liveBodyTrackingTypes';
+import type { BodyTrackingPoint, LiveBodyTrackingResponse } from './liveBodyTrackingTypes';
 import type { LiveBodyTrackingFrameRequest } from './liveBodyTracking.worker';
 import {
   type SignatureFrame,
@@ -8,7 +8,7 @@ import {
 export function trackLiveBodyTrackingVideo(
     video: HTMLVideoElement,
     getNoiseFloor: () => number,
-    onMotion: (frame: SignatureFrame, onset: boolean) => void,
+    onMotion: (frame: SignatureFrame, onset: boolean, points: readonly BodyTrackingPoint[]) => void,
     onError: (reason: string) => void,
 ): () => void {
   const canvas = document.createElement('canvas');
@@ -46,7 +46,7 @@ export function trackLiveBodyTrackingVideo(
     if ('error' in data) {
       fail(data.msg);
     } else if (data.frame) {
-      onMotion(data.frame, data.onset ?? false);
+      onMotion(data.frame, data.onset ?? false, data.points ?? []);
     }
   };
 

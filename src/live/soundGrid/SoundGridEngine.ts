@@ -235,6 +235,7 @@ export class SoundGridEngine {
    * preview. Pass `mirror: true` only for a field measured from the un-mirrored image.
    */
   update(frame: Pick<SignatureFrame, 'cols' | 'rows' | 'field'>, mirror = false): void {
+    this.previousPoints = null;
     this.motion = measureZones(frame, this.layout, mirror, this.motion);
     this.play();
   }
@@ -245,7 +246,7 @@ export class SoundGridEngine {
    * `POSE_PLAYING_POINTS.map((i) => res.landmarks[0][i])` from MediaPipe PoseLandmarker.
    * `aspect` is the camera's width / height.
    */
-  updatePoints(points: readonly TrackedPoint[], aspect: number, mirror = true): void {
+  updatePoints(points: readonly TrackedPoint[], aspect: number, mirror = true, strength = 1): void {
     const dt = Number.isFinite(this.lastUpdate) ? nowSec() - this.lastUpdate : 0;
     this.motion = measurePointZones(
       points,
@@ -256,6 +257,11 @@ export class SoundGridEngine {
       mirror,
       this.motion,
     );
+    for (let zone = 0; zone < this.motion.level.length; zone++) {
+      this.motion.level[zone] *= strength;
+      this.motion.flowX[zone] *= strength;
+      this.motion.flowY[zone] *= strength;
+    }
     this.previousPoints = points.map((p) => ({ ...p }));
     this.play();
   }
