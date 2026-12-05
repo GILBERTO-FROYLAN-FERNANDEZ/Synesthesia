@@ -228,81 +228,103 @@ export function CameraSetupScreen() {
         <p>Prepare your camera and sound before entering a performance workspace.</p>
       </header>
 
-      <section className={styles.cameraPanel} aria-labelledby="camera-preview-title">
-        <div className={styles.panelHeading}>
+      <div className={styles.setupRow}>
+        <section className={styles.startPanel} aria-labelledby="ready-to-perform-title">
           <div>
-            <span className={styles.eyebrow}>Live input</span>
-            <h2 id="camera-preview-title">Camera Preview</h2>
+            <span className={styles.eyebrow}>Next step</span>
+            <h2 id="ready-to-perform-title">Ready to perform?</h2>
+            <p>
+              Your active camera stream continues into the workspace without another permission
+              prompt.
+            </p>
           </div>
-          <StatusBadge status={status.badge} label={status.label} />
-        </div>
+          <Button
+            variant="primary"
+            className={styles.startButton}
+            disabled={camera.state !== 'connected'}
+            onClick={() => void startPerformance()}
+          >
+            Start Performance
+            <span>Live</span>
+          </Button>
+        </section>
 
-        <div
-          className={styles.preview}
-          data-connected={camera.state === 'connected' ? '' : undefined}
-        >
-          <video ref={videoRef} className={styles.video} autoPlay muted playsInline />
-          {camera.state === 'connected' ? null : (
-            <div className={styles.previewPlaceholder}>
-              <RibbonPlaceholder />
-              <div className={styles.previewCopy}>
-                <span className={styles.cameraGlyph} aria-hidden="true" />
-                <strong>{status.label}</strong>
-                <span>{camera.error ?? status.message}</span>
-              </div>
+        <section className={styles.cameraPanel} aria-labelledby="camera-preview-title">
+          <div className={styles.panelHeading}>
+            <div>
+              <span className={styles.eyebrow}>Live input</span>
+              <h2 id="camera-preview-title">Camera Preview</h2>
             </div>
-          )}
-          <div className={styles.previewStatus}>
             <StatusBadge status={status.badge} label={status.label} />
           </div>
-          {camera.cameraName ? (
-            <span className={styles.cameraName}>{camera.cameraName}</span>
-          ) : null}
-        </div>
 
-        {camera.error ? (
-          <p className={styles.error} role="alert">
-            {camera.error}
-          </p>
-        ) : (
-          <p className={styles.cameraMessage} role="status">
-            {status.message}
-          </p>
-        )}
-
-        <div className={styles.cameraSettings}>
-          <label className={styles.field}>
-            <span>Camera</span>
-            <select
-              value={camera.cameraId}
-              disabled={camera.state === 'loading'}
-              onChange={(event) => camera.selectCamera(event.target.value)}
-            >
-              <option value="">Default camera</option>
-              {camera.cameras.map((device, index) => (
-                <option key={device.deviceId || `camera-${index}`} value={device.deviceId}>
-                  {device.label || `Camera ${index + 1}`}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className={styles.cameraActions}>
-            <Button
-              variant="primary"
-              disabled={camera.state === 'loading' || camera.state === 'connected'}
-              onClick={() => void camera.start()}
-            >
-              Enable Camera
-            </Button>
-            <Button
-              disabled={camera.state !== 'loading' && camera.state !== 'connected'}
-              onClick={camera.stop}
-            >
-              Stop Camera
-            </Button>
+          <div
+            className={styles.preview}
+            data-connected={camera.state === 'connected' ? '' : undefined}
+          >
+            <video ref={videoRef} className={styles.video} autoPlay muted playsInline />
+            {camera.state === 'connected' ? null : (
+              <div className={styles.previewPlaceholder}>
+                <RibbonPlaceholder />
+                <div className={styles.previewCopy}>
+                  <span className={styles.cameraGlyph} aria-hidden="true" />
+                  <strong>{status.label}</strong>
+                  <span>{camera.error ?? status.message}</span>
+                </div>
+              </div>
+            )}
+            <div className={styles.previewStatus}>
+              <StatusBadge status={status.badge} label={status.label} />
+            </div>
+            {camera.cameraName ? (
+              <span className={styles.cameraName}>{camera.cameraName}</span>
+            ) : null}
           </div>
-        </div>
-      </section>
+
+          {camera.error ? (
+            <p className={styles.error} role="alert">
+              {camera.error}
+            </p>
+          ) : (
+            <p className={styles.cameraMessage} role="status">
+              {status.message}
+            </p>
+          )}
+
+          <div className={styles.cameraSettings}>
+            <label className={styles.field}>
+              <span>Camera</span>
+              <select
+                value={camera.cameraId}
+                disabled={camera.state === 'loading'}
+                onChange={(event) => camera.selectCamera(event.target.value)}
+              >
+                <option value="">Default camera</option>
+                {camera.cameras.map((device, index) => (
+                  <option key={device.deviceId || `camera-${index}`} value={device.deviceId}>
+                    {device.label || `Camera ${index + 1}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className={styles.cameraActions}>
+              <Button
+                variant="primary"
+                disabled={camera.state === 'loading' || camera.state === 'connected'}
+                onClick={() => void camera.start()}
+              >
+                Enable Camera
+              </Button>
+              <Button
+                disabled={camera.state !== 'loading' && camera.state !== 'connected'}
+                onClick={camera.stop}
+              >
+                Stop Camera
+              </Button>
+            </div>
+          </div>
+        </section>
+      </div>
 
       <section className={styles.soundPanel} aria-labelledby="sound-setup-title">
         <div className={styles.panelHeading}>
@@ -315,8 +337,8 @@ export function CameraSetupScreen() {
           </span>
         </div>
         <p className={styles.sectionIntro}>
-          Movement Notes plays by default in Perform. Choose a sound material here to preview it
-          or use it later in Sound Materials; set a comfortable listening level before starting.
+          Movement Notes plays by default in Perform. Choose a sound material here to preview it or
+          use it later in Sound Materials; set a comfortable listening level before starting.
         </p>
 
         <div className={styles.soundGrid}>
@@ -461,32 +483,10 @@ export function CameraSetupScreen() {
             setVisualId(preset.visual.materialId);
             if (preset.sound) setSoundId(preset.sound.materialId);
             if (preset.volume !== undefined) setVolume(Math.round(preset.volume * 100));
-            return preset.soundGrid
-              ? 'Movement Notes settings are ready for Perform.'
-              : undefined;
+            return preset.soundGrid ? 'Movement Notes settings are ready for Perform.' : undefined;
           }}
         />
       </section>
-
-      <footer className={styles.startPanel}>
-        <div>
-          <span className={styles.eyebrow}>Next step</span>
-          <h2>Ready to perform?</h2>
-          <p>
-            Your active camera stream continues into the workspace without another permission
-            prompt.
-          </p>
-        </div>
-        <Button
-          variant="primary"
-          className={styles.startButton}
-          disabled={camera.state !== 'connected'}
-          onClick={() => void startPerformance()}
-        >
-          Start Performance
-          <span>Live</span>
-        </Button>
-      </footer>
     </section>
   );
 }

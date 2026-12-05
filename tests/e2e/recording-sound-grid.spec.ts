@@ -18,14 +18,29 @@ test('Sound Grid controls and motion recording work in redesigned Perform', asyn
 
   await page.goto('./#/perform');
   const cameraPanel = page.getByRole('region', { name: 'Camera Preview' });
+  const startPanel = page.getByRole('region', { name: 'Ready to perform?' });
+  const cameraCard = await cameraPanel.boundingBox();
+  const startCard = await startPanel.boundingBox();
+  expect(cameraCard && startCard).toBeTruthy();
+  expect(Math.abs(cameraCard!.width - cameraCard!.height)).toBeLessThanOrEqual(2);
+  expect(Math.abs(startCard!.width - startCard!.height)).toBeLessThanOrEqual(2);
+  expect(startCard!.x + startCard!.width).toBeLessThan(cameraCard!.x);
+  expect(Math.abs(startCard!.y - cameraCard!.y)).toBeLessThanOrEqual(2);
   const cameraBox = await cameraPanel.locator('video').locator('..').boundingBox();
-  expect(cameraBox?.width).toBeLessThanOrEqual(640);
+  expect(cameraBox?.width).toBeLessThanOrEqual(420);
   await expect(page.getByRole('region', { name: 'Sound Setup' }).getByRole('region', { name: 'My Presets' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Presets', exact: true }).getByRole('region', { name: 'My Presets' })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const mobileStart = await startPanel.boundingBox();
+  const mobileCamera = await cameraPanel.boundingBox();
+  expect(mobileStart && mobileCamera).toBeTruthy();
+  expect(mobileStart!.y + mobileStart!.height).toBeLessThan(mobileCamera!.y);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Enable Camera' }).click();
+  const connectedCamera = await cameraPanel.boundingBox();
+  expect(connectedCamera).toBeTruthy();
+  expect(Math.abs(connectedCamera!.width - connectedCamera!.height)).toBeLessThanOrEqual(2);
   await page.getByRole('button', { name: /Start Performance/ }).click();
   await expect(page.getByRole('button', { name: 'Record', exact: true })).toBeEnabled({ timeout: 30_000 });
 

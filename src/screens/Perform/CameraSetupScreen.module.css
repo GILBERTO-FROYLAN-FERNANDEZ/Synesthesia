@@ -50,6 +50,17 @@
     color-mix(in srgb, var(--color-surround) 28%, transparent);
 }
 
+.setupRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.setupRow > * {
+  min-width: 0;
+  aspect-ratio: 1;
+}
+
 .cameraPanel {
   padding: var(--space-4);
 }
@@ -70,7 +81,7 @@
 .preview {
   position: relative;
   width: 100%;
-  max-width: 640px;
+  max-width: 420px;
   margin-inline: auto;
   aspect-ratio: 16 / 9;
   overflow: hidden;
@@ -219,9 +230,9 @@
 .cameraSettings {
   margin-top: var(--space-4);
   display: grid;
-  grid-template-columns: minmax(260px, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: end;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .field,
@@ -256,6 +267,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.cameraActions > button {
+  flex: 1 1 0;
 }
 
 .soundPanel {
@@ -323,22 +338,26 @@
   gap: var(--space-1);
 }
 
-.trackingSetup strong { color: var(--color-pearl); }
-.trackingSetup small { color: var(--color-mist); }
+.trackingSetup strong {
+  color: var(--color-pearl);
+}
+.trackingSetup small {
+  color: var(--color-mist);
+}
 
 .startPanel {
   padding: var(--space-5);
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
   gap: var(--space-5);
-  background:
-    linear-gradient(
-      115deg,
-      color-mix(in srgb, var(--color-water) 7%, var(--color-basin)),
-      var(--color-basin) 48%,
-      color-mix(in srgb, var(--color-honey) 7%, var(--color-basin))
-    );
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--color-water) 7%, var(--color-basin)),
+    var(--color-basin) 48%,
+    color-mix(in srgb, var(--color-honey) 7%, var(--color-basin))
+  );
 }
 
 .startPanel h2 {
@@ -346,7 +365,7 @@
 }
 
 .startButton {
-  min-width: 230px;
+  width: 100%;
   justify-content: space-between;
 }
 
@@ -359,7 +378,15 @@
   text-transform: uppercase;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
+  .setupRow {
+    grid-template-columns: 1fr;
+  }
+
+  .setupRow > * {
+    aspect-ratio: auto;
+  }
+
   .soundGrid {
     grid-template-columns: 1fr 1fr;
   }
@@ -378,7 +405,6 @@
   }
 
   .panelHeading,
-  .startPanel,
   .trackingSetup {
     align-items: flex-start;
     flex-direction: column;
