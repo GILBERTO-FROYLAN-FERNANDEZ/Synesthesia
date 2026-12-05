@@ -89,7 +89,13 @@ import {
   maxVideoPackets,
   renderFrameCount,
 } from './timing';
-import { compositionDuration, createTimelineSampler } from './timeline';
+import {
+  SoundClipSampler,
+  clipActive,
+  clipWindows,
+  compositionDuration,
+  createTimelineSampler,
+} from './timeline';
 import type { RenderEncoding, RenderRequest, RenderResult } from './types';
 
 /** Sound is handed to the encoder in pieces of this many samples (one second). */
@@ -220,6 +226,7 @@ async function materialPicture(
       createTimelineSampler(signature, composition.timeline),
       seed,
     );
+    const runnerDuration = compositionDuration(signature, composition.timeline);
     runner.reset(seed);
     // Display-only properties (brightness, palette, surface light) apply from frame 0.
     created.setProperties?.(props);
@@ -228,6 +235,10 @@ async function materialPicture(
       draw(t) {
         runner.advanceTo(t, props);
         runner.draw();
+        if (!clipActive(composition.timeline, 'visual', t, runnerDuration)) {
+          gl.clearColor(0, 0, 0, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        }
         if (gl.isContextLost()) {
           throw new RenderError('gpu-lost', renderMessage('gpu-lost'), 'WebGL context lost');
         }
@@ -247,15 +258,30 @@ async function renderSound(
   const { composition, signature } = request;
   if (composition.mute.sound) return null;
   const entry = resolveSound(request);
-  return renderSoundOffline({
+  const buffer = await renderSoundOffline({
     entry,
-    sampler: createTimelineSampler(signature, composition.timeline),
+    sampler: new SoundClipSampler(
+      createTimelineSampler(signature, composition.timeline),
+      composition.timeline,
+    ),
     props: completeValues(composition.sound.properties, entry.meta.properties),
     seed: soundSeed(composition.seed),
     duration: sampleCount / RENDER_SAMPLE_RATE,
     sampleRate: RENDER_SAMPLE_RATE,
     normalize: request.output.normalize ?? true,
   });
+  const { startSec, endSec } = clipWindows(
+    composition.timeline,
+    compositionDuration(signature, composition.timeline),
+  ).sound;
+  const start = Math.max(0, Math.floor(startSec * RENDER_SAMPLE_RATE));
+  const end = Math.min(buffer.length, Math.ceil(endSec * RENDER_SAMPLE_RATE));
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const samples = buffer.getChannelData(channel);
+    samples.fill(0, 0, start);
+    samples.fill(0, end);
+  }
+  return buffer;
 }
 
 function sidecarFor(composition: Composition, output: RenderResult): string {

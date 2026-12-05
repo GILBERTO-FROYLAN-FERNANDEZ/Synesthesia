@@ -131,9 +131,41 @@ function readChance(value: unknown, fail: Fail): ChanceRecord | null {
   return chance;
 }
 
+function readClipWindows(
+  value: unknown,
+  fail: Fail,
+): NonNullable<Composition['timeline']['clips']> {
+  const clips = readObject(value, 'timeline.clips', fail);
+  const readWindow = (key: 'movement' | 'visual' | 'sound') => {
+    const path = `timeline.clips.${key}`;
+    const window = readObject(clips[key], path, fail);
+    const startSec = readNumber(window, 'startSec', path, fail, { min: 0, max: 86_400 });
+    const endSec = readNumber(window, 'endSec', path, fail, { min: 0, max: 86_400 });
+    if (endSec <= startSec) return fail(path, 'end must follow start');
+    return {
+      startSec,
+      endSec,
+      ...(key === 'movement'
+        ? {
+            sourceStartSec: readNumber(window, 'sourceStartSec', path, fail, {
+              min: 0,
+              max: 86_400,
+            }),
+          }
+        : {}),
+    };
+  };
+  return {
+    movement: readWindow('movement') as NonNullable<Composition['timeline']['clips']>['movement'],
+    visual: readWindow('visual'),
+    sound: readWindow('sound'),
+  };
+}
+
 function readSettingChanges(value: unknown, fail: Fail): TimestampedSettingChange[] | undefined {
   if (value === undefined) return undefined;
-  if (!Array.isArray(value)) return fail('performance.timestampedSettingChanges', 'expected a list');
+  if (!Array.isArray(value))
+    return fail('performance.timestampedSettingChanges', 'expected a list');
   return value.map((item, index) => {
     const path = `performance.timestampedSettingChanges[${index}]`;
     const o = readObject(item, path, fail);
@@ -153,7 +185,11 @@ function readSettingChanges(value: unknown, fail: Fail): TimestampedSettingChang
       sensitivity: readNumber(o, 'sensitivity', path, fail, { min: 0, max: 2 }),
     };
     if (o.visualProperties !== undefined)
-      change.visualProperties = readProperties(o.visualProperties, `${path}.visualProperties`, fail);
+      change.visualProperties = readProperties(
+        o.visualProperties,
+        `${path}.visualProperties`,
+        fail,
+      );
     if (o.visualMapping !== undefined)
       change.visualMapping = readChoice(o, 'visualMapping', path, fail, VISUAL_MAPPINGS);
     if (o.soundProperties !== undefined)
@@ -235,26 +271,63 @@ function readPerformance(value: unknown, fail: Fail): PerformanceMetadata {
     };
     if (m.bodyTrackingEnabled !== undefined)
       performance.mappingSettings.bodyTrackingEnabled = readBoolean(
-        m, 'bodyTrackingEnabled', 'performance.mappingSettings', fail,
+        m,
+        'bodyTrackingEnabled',
+        'performance.mappingSettings',
+        fail,
       );
     if (m.liveSoundSource !== undefined)
       performance.mappingSettings.liveSoundSource = readChoice(
-        m, 'liveSoundSource', 'performance.mappingSettings', fail, ['grid', 'material'] as const,
+        m,
+        'liveSoundSource',
+        'performance.mappingSettings',
+        fail,
+        ['grid', 'material'] as const,
       );
     if (m.usedSoundGrid !== undefined)
       performance.mappingSettings.usedSoundGrid = readBoolean(
-        m, 'usedSoundGrid', 'performance.mappingSettings', fail,
+        m,
+        'usedSoundGrid',
+        'performance.mappingSettings',
+        fail,
       );
     if (m.soundGrid !== undefined) {
       const grid = readObject(m.soundGrid, 'performance.mappingSettings.soundGrid', fail);
       performance.mappingSettings.soundGrid = {
-        size: readNumber(grid, 'size', 'performance.mappingSettings.soundGrid', fail, { integer: true, min: 0, max: 3 }),
-        mode: readChoice(grid, 'mode', 'performance.mappingSettings.soundGrid', fail, ['hold', 'strike', 'both'] as const),
-        voice: readChoice(grid, 'voice', 'performance.mappingSettings.soundGrid', fail, ['glass', 'reed', 'bell'] as const),
-        scale: readChoice(grid, 'scale', 'performance.mappingSettings.soundGrid', fail, ['pentatonic', 'major', 'minor', 'wholeTone'] as const),
-        root: readNumber(grid, 'root', 'performance.mappingSettings.soundGrid', fail, { integer: true, min: 0, max: 127 }),
-        volume: readNumber(grid, 'volume', 'performance.mappingSettings.soundGrid', fail, { min: 0, max: 1 }),
-        response: readNumber(grid, 'response', 'performance.mappingSettings.soundGrid', fail, { min: 0, max: 1 }),
+        size: readNumber(grid, 'size', 'performance.mappingSettings.soundGrid', fail, {
+          integer: true,
+          min: 0,
+          max: 3,
+        }),
+        mode: readChoice(grid, 'mode', 'performance.mappingSettings.soundGrid', fail, [
+          'hold',
+          'strike',
+          'both',
+        ] as const),
+        voice: readChoice(grid, 'voice', 'performance.mappingSettings.soundGrid', fail, [
+          'glass',
+          'reed',
+          'bell',
+        ] as const),
+        scale: readChoice(grid, 'scale', 'performance.mappingSettings.soundGrid', fail, [
+          'pentatonic',
+          'major',
+          'minor',
+          'wholeTone',
+        ] as const),
+        root: readNumber(grid, 'root', 'performance.mappingSettings.soundGrid', fail, {
+          integer: true,
+          min: 0,
+          max: 127,
+        }),
+        volume: readNumber(grid, 'volume', 'performance.mappingSettings.soundGrid', fail, {
+          min: 0,
+          max: 1,
+        }),
+        response: readNumber(grid, 'response', 'performance.mappingSettings.soundGrid', fail, {
+          min: 0,
+          max: 1,
+        }),
       };
     }
   }
@@ -306,6 +379,7 @@ export function validateComposition(raw: unknown): Composition {
         min: 0,
         max: 100,
       }),
+      ...(tl.clips === undefined ? {} : { clips: readClipWindows(tl.clips, fail) }),
     },
     linked: readBoolean(o, 'linked', '', fail),
     visual: readMaterial(o.visual, 'visual', fail),
@@ -409,6 +483,7 @@ export function serializeComposition(c: Composition): string {
       tailSec: c.timeline.tailSec,
       smoothing: c.timeline.smoothing,
       signatureStrength: c.timeline.signatureStrength,
+      ...(c.timeline.clips ? { clips: c.timeline.clips } : {}),
     },
     linked: c.linked,
     visual: {

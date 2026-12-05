@@ -17,6 +17,7 @@ import { InlineRename } from '../../ui/InlineRename';
 import { builtInPresets, exportPreset, readPresetFile } from '../../library/presetFiles';
 import { FileButton } from '../../ui/FileButton';
 import styles from './MyPresetsSection.module.css';
+import { BuiltInPresetPreview } from './BuiltInPresetPreview';
 
 export function MyPresetsSection({ query = '' }: { query?: string }) {
   const [filter, setFilter] = useState('All');
@@ -120,8 +121,8 @@ export function MyPresetsSection({ query = '' }: { query?: string }) {
         <p>Choose a starting point, or reuse settings saved in Perform and Studio.</p>
       </div>
       <p className={styles.empty}>
-        Built-in presets use Katie’s sound grid. Their visuals and sensitivity apply here; grid
-        audio is not played by this version.
+        Built-in previews show each preset’s visual style. Use in Perform to explore its movement
+        and sound response.
       </p>
       {message && <p role="status">{message}</p>}
       {error && (
@@ -145,18 +146,24 @@ export function MyPresetsSection({ query = '' }: { query?: string }) {
             const sound = settings.sound
               ? (getSoundMaterial(settings.sound.materialId)?.meta.name ??
                 settings.sound.materialId)
-              : 'Katie sound grid';
+              : 'Movement Notes';
             const builtin = record.id.startsWith('library:');
             return (
               <li className={styles.card} key={record.id}>
                 <div
                   className={styles.art}
                   data-response={responseForMapping(settings.visual.mapping)}
-                  aria-hidden="true"
+                  aria-hidden={builtin ? undefined : 'true'}
                 >
-                  <i />
-                  <i />
-                  <i />
+                  {builtin ? (
+                    <BuiltInPresetPreview id={record.id.slice('library:'.length)} name={name} />
+                  ) : (
+                    <>
+                      <i />
+                      <i />
+                      <i />
+                    </>
+                  )}
                 </div>
                 <div className={styles.cardBody}>
                   <div className={styles.cardTitle}>

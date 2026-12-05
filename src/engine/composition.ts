@@ -13,6 +13,12 @@ export interface TimelineSettings {
   tailSec: number;
   smoothing: number;
   signatureStrength: number;
+  /** Editable windows on the existing movement, visual and sound tracks. */
+  clips?: {
+    movement: { startSec: number; endSec: number; sourceStartSec: number };
+    visual: { startSec: number; endSec: number };
+    sound: { startSec: number; endSec: number };
+  };
 }
 
 export interface MaterialSettings {
@@ -35,7 +41,8 @@ export type CompositionStatus = 'draft' | 'kept' | 'set-aside';
 
 export type CompositionOrigin = 'studio' | 'performance' | 'collaborative';
 export type CompositionSourceType = 'recordedClip' | 'liveCamera';
-export type RecordingStatus = 'not-recorded' | 'generated-only' | 'generated-and-source' | 'partial';
+export type RecordingStatus =
+  'not-recorded' | 'generated-only' | 'generated-and-source' | 'partial';
 
 export interface TimestampedSettingChange {
   atSec: number;

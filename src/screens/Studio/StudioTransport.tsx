@@ -1,4 +1,20 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react';
+import {
+  clipWindows,
+  compositionDuration,
+  editClipWindow,
+  type ClipEditMode,
+  type ClipTrack,
+  type ClipWindows,
+} from '../../render/timeline';
 import { takeSnapshot, type SnapshotState } from '../../engine/snapshots';
 import { readProperty } from '../../materials/properties';
 import type { PropertyDef } from '../../materials/types';
@@ -94,7 +110,10 @@ function propertyRows(
   const currentMaterial = registryCatalog[kind](current[kind].materialId);
   const savedMaterial = registryCatalog[kind](saved[kind].materialId);
   const defs = new Map<string, PropertyDef>();
-  for (const def of [...(currentMaterial?.properties ?? []), ...(savedMaterial?.properties ?? [])]) {
+  for (const def of [
+    ...(currentMaterial?.properties ?? []),
+    ...(savedMaterial?.properties ?? []),
+  ]) {
     defs.set(def.id, def);
   }
   const keys = new Set([
@@ -136,7 +155,11 @@ function snapshotDiff(current: SnapshotState, saved: SnapshotState): DiffRow[] {
     materialName('sound', saved.sound.materialId),
   );
   add('Seed', String(current.seed), String(saved.seed));
-  add('Linked controls', current.linked ? 'Linked' : 'Separate', saved.linked ? 'Linked' : 'Separate');
+  add(
+    'Linked controls',
+    current.linked ? 'Linked' : 'Separate',
+    saved.linked ? 'Linked' : 'Separate',
+  );
   add('Speed', `${current.timeline.speed.toFixed(2)}×`, `${saved.timeline.speed.toFixed(2)}×`);
   add('Loops', String(current.timeline.loops), String(saved.timeline.loops));
   add(
@@ -198,7 +221,9 @@ function VersionCard({
       }
       onClick={onSelect}
     >
-      <span className={`${styles.versionThumb} ${styles[`version_${snapshot?.visual.materialId}`] ?? ''}`}>
+      <span
+        className={`${styles.versionThumb} ${styles[`version_${snapshot?.visual.materialId}`] ?? ''}`}
+      >
         {snapshot ? <i /> : <b>+</b>}
       </span>
       <span className={styles.versionName}>Version {slot}</span>
@@ -282,8 +307,13 @@ export function StudioTransport() {
     }
   }, [selectedSlot, snapshots]);
 
-  const duration = timeline.duration > 0 ? timeline.duration : transport.duration;
-  const movementDuration = Math.max(0, timeline.tailStart || duration);
+  const duration =
+    timeline.duration > 0
+      ? timeline.duration
+      : signature && composition
+        ? compositionDuration(signature, composition.timeline)
+        : transport.duration;
+  const movementSourceEnd = Math.max(0.1, duration - (composition?.timeline.tailSec ?? 0));
   const current = useMemo(() => (composition ? takeSnapshot(composition) : null), [composition]);
   const active = useMemo(() => {
     if (!activeSlot || !current) return null;
@@ -295,9 +325,32 @@ export function StudioTransport() {
     'Visual';
   const soundName =
     soundMetas().find((material) => material.id === composition?.sound.materialId)?.name ?? 'Sound';
-  const progress = duration > 0 ? Math.min(100, Math.max(0, (transport.position / duration) * 100)) : 0;
-  const movementWidth = duration > 0 ? Math.min(100, (movementDuration / duration) * 100) : 100;
+  const progress =
+    duration > 0 ? Math.min(100, Math.max(0, (transport.position / duration) * 100)) : 0;
   const timeHasTenths = wantsTenths(duration);
+  const clips = clipWindows(
+    composition?.timeline ?? {
+      speed: 1,
+      loops: 1,
+      loopMode: 'loop',
+      tailSec: 0,
+      smoothing: 0,
+      signatureStrength: 1,
+    },
+    duration,
+  );
+  const editClip = (
+    track: ClipTrack,
+    window: ClipWindows[ClipTrack],
+    phase: 'start' | 'change' | 'end',
+  ) => {
+    const current = store().composition?.timeline;
+    if (!current) return;
+    store().setTimeline(
+      { clips: { ...clipWindows(current, duration), [track]: window } },
+      { key: `clip:${track}`, phase },
+    );
+  };
 
   const selectVersion = (slot: Slot, event: MouseEvent<HTMLButtonElement>) => {
     if (!snapshots[slot] || event.shiftKey) store().storeSnapshot(slot);
@@ -319,7 +372,7 @@ export function StudioTransport() {
           type="button"
           className={styles.timelinePlay}
           onClick={() => store().togglePlay()}
-            disabled={!controllerReady}
+          disabled={!controllerReady}
           aria-label={transport.playing ? 'Pause' : 'Play'}
           title={transport.playing ? 'Pause (Space)' : 'Play (Space)'}
         >
@@ -348,14 +401,18 @@ export function StudioTransport() {
             tailStart={timeline.tailStart}
           />
         </div>
-        {transport.catchingUp ? <span className={styles.timelineCatching}>Catching up…</span> : null}
+        {transport.catchingUp ? (
+          <span className={styles.timelineCatching}>Catching up…</span>
+        ) : null}
       </div>
 
       <div className={styles.timelineTracks}>
         <div className={styles.timelineHeading}>
           <div>
             <strong>Clip layers</strong>
-            <span>Composition timeline · 3 real tracks</span>
+            <span>
+              Drag clips to move · drag edges to trim · changes affect playback and export
+            </span>
           </div>
           <button type="button" disabled title="Multi-clip editing is not available in this Studio">
             + Add clip
@@ -366,27 +423,34 @@ export function StudioTransport() {
           <TimelineLane
             label="Movement"
             name={signature?.name ?? 'Signature'}
-            detail={`${formatTime(movementDuration, true)} movement`}
+            detail={`${formatTime(clips.movement.endSec - clips.movement.startSec, true)} movement`}
             blockClass={styles.movementBlock}
-            width={movementWidth}
+            track="movement"
+            window={clips.movement}
+            sourceEnd={movementSourceEnd}
+            onEdit={editClip}
             duration={duration}
             markers={timeline.markers}
           />
           <TimelineLane
             label="Visual"
             name={visualName}
-            detail={`${formatTime(duration, true)} material`}
+            detail={`${formatTime(clips.visual.endSec - clips.visual.startSec, true)} visual`}
             blockClass={styles.visualBlock}
-            width={100}
+            track="visual"
+            window={clips.visual}
+            onEdit={editClip}
             duration={duration}
             markers={timeline.markers}
           />
           <TimelineLane
             label="Sound"
             name={soundName}
-            detail={`${formatTime(duration, true)} material`}
+            detail={`${formatTime(clips.sound.endSec - clips.sound.startSec, true)} sound`}
             blockClass={styles.soundBlock}
-            width={100}
+            track="sound"
+            window={clips.sound}
+            onEdit={editClip}
             duration={duration}
             markers={timeline.markers}
           />
@@ -410,7 +474,11 @@ export function StudioTransport() {
         <Button
           onClick={() => setCompareOpen(true)}
           disabled={!selectedSnapshot}
-          title={selectedSnapshot ? `Compare current parameters with Version ${selectedSlot}` : 'Select a stored version'}
+          title={
+            selectedSnapshot
+              ? `Compare current parameters with Version ${selectedSlot}`
+              : 'Select a stored version'
+          }
         >
           <CompareIcon />
           Compare Versions
@@ -445,7 +513,10 @@ function TimelineLane({
   name,
   detail,
   blockClass,
-  width,
+  track,
+  window,
+  sourceEnd,
+  onEdit,
   duration,
   markers,
 }: {
@@ -453,17 +524,102 @@ function TimelineLane({
   name: string;
   detail: string;
   blockClass: string;
-  width: number;
+  track: ClipTrack;
+  window: ClipWindows[ClipTrack];
+  sourceEnd?: number;
+  onEdit: (
+    track: ClipTrack,
+    window: ClipWindows[ClipTrack],
+    phase: 'start' | 'change' | 'end',
+  ) => void;
   duration: number;
   markers: readonly number[];
 }) {
+  const laneRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; window: ClipWindows[ClipTrack]; mode: ClipEditMode } | null>(
+    null,
+  );
+  const edited = (clientX: number) => {
+    const active = drag.current;
+    const width = Math.max(1, (laneRef.current?.getBoundingClientRect().width ?? 66) - 66);
+    return active
+      ? editClipWindow(
+          active.window,
+          active.mode,
+          ((clientX - active.x) / width) * duration,
+          duration,
+          sourceEnd,
+        )
+      : window;
+  };
+  const start = (event: PointerEvent<HTMLElement>, mode: ClipEditMode) => {
+    event.preventDefault();
+    event.stopPropagation();
+    drag.current = { x: event.clientX, window, mode };
+    laneRef.current?.setPointerCapture(event.pointerId);
+    onEdit(track, window, 'start');
+  };
+  const key = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const mode: ClipEditMode = event.shiftKey ? 'trim-end' : event.altKey ? 'trim-start' : 'move';
+    onEdit(
+      track,
+      editClipWindow(window, mode, event.key === 'ArrowRight' ? 0.1 : -0.1, duration, sourceEnd),
+      'end',
+    );
+  };
   return (
-    <div className={styles.timelineLane}>
+    <div
+      ref={laneRef}
+      className={styles.timelineLane}
+      onPointerMove={(event) => {
+        if (drag.current) onEdit(track, edited(event.clientX), 'change');
+      }}
+      onPointerUp={(event) => {
+        if (drag.current) {
+          onEdit(track, edited(event.clientX), 'end');
+          drag.current = null;
+        }
+      }}
+      onPointerCancel={(event) => {
+        if (drag.current) {
+          onEdit(track, edited(event.clientX), 'end');
+          drag.current = null;
+        }
+      }}
+    >
       <span>{label}</span>
-      <b className={blockClass} style={{ width: `calc((100% - 66px) * ${width / 100})` }}>
+      <div
+        className={`${styles.timelineClip} ${blockClass}`}
+        role="slider"
+        tabIndex={0}
+        aria-label={`${label} clip position`}
+        aria-valuemin={0}
+        aria-valuemax={Math.round(duration * 100) / 100}
+        aria-valuenow={window.startSec}
+        aria-valuetext={`${formatTime(window.startSec, true)} to ${formatTime(window.endSec, true)}`}
+        title="Drag to move; drag an edge to trim. Arrow keys move; Alt adjusts the start, Shift adjusts the end."
+        onKeyDown={key}
+        onPointerDown={(event) => start(event, 'move')}
+        style={{
+          left: `calc(64px + (100% - 66px) * ${window.startSec / duration})`,
+          width: `calc((100% - 66px) * ${(window.endSec - window.startSec) / duration})`,
+        }}
+      >
+        <i
+          className={styles.trimStart}
+          aria-hidden="true"
+          onPointerDown={(event) => start(event, 'trim-start')}
+        />
         <span>{name}</span>
         <small>{detail}</small>
-      </b>
+        <i
+          className={styles.trimEnd}
+          aria-hidden="true"
+          onPointerDown={(event) => start(event, 'trim-end')}
+        />
+      </div>
       <span className={styles.motionMarkers} aria-label={`${markers.length} motion events`}>
         {markers.map((marker, index) => (
           <i

@@ -71,6 +71,18 @@ function catchError(fn: () => unknown): FileFormatError {
 }
 
 describe('composition files', () => {
+  it('preserves edited clip positions and trims', () => {
+    const composition = makeComposition();
+    composition.timeline.clips = {
+      movement: { startSec: 0.5, endSec: 1.5, sourceStartSec: 0.2 },
+      visual: { startSec: 0.25, endSec: 2.1 },
+      sound: { startSec: 0.75, endSec: 1.8 },
+    };
+    expect(parseComposition(serializeComposition(composition)).timeline.clips).toEqual(
+      composition.timeline.clips,
+    );
+  });
+
   it.each([
     'signature',
     'wake',
@@ -172,10 +184,22 @@ describe('composition files', () => {
       recordedAt: '2026-10-20T08:58:00.000Z',
       recordingStatus: 'generated-only' as const,
       mappingSettings: {
-        intensity: 1.2, volume: 0.7, muted: false, sensitivity: 1, bodyTrackingEnabled: true,
+        intensity: 1.2,
+        volume: 0.7,
+        muted: false,
+        sensitivity: 1,
+        bodyTrackingEnabled: true,
         liveSoundSource: 'grid' as const,
         usedSoundGrid: true,
-        soundGrid: { size: 2, mode: 'both' as const, voice: 'glass', scale: 'minor', root: 48, volume: 0.6, response: 0.5 },
+        soundGrid: {
+          size: 2,
+          mode: 'both' as const,
+          voice: 'glass',
+          scale: 'minor',
+          root: 48,
+          volume: 0.6,
+          response: 0.5,
+        },
       },
       timestampedSettingChanges: [
         {
@@ -193,9 +217,9 @@ describe('composition files', () => {
         },
       ],
     };
-    expect(parseComposition(serializeComposition(makeComposition({ performance }))).performance).toEqual(
-      performance,
-    );
+    expect(
+      parseComposition(serializeComposition(makeComposition({ performance }))).performance,
+    ).toEqual(performance);
   });
 
   it('refuse text that is not JSON', () => {

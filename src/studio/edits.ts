@@ -267,6 +267,7 @@ export function editTimeline(state: WakeState, patch: Partial<TimelineSettings>)
       patch.signatureStrength === undefined
         ? t.signatureStrength
         : clampControl('signatureStrength', patch.signatureStrength, t.signatureStrength),
+    ...(patch.clips === undefined ? (t.clips ? { clips: t.clips } : {}) : { clips: patch.clips }),
   };
   const same = (Object.keys(next) as (keyof TimelineSettings)[]).every((k) =>
     Object.is(next[k], t[k]),

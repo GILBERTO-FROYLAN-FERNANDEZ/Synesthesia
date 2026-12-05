@@ -1644,11 +1644,10 @@
   pointer-events: none;
 }
 
-.timelineLane b {
+.timelineClip {
   position: absolute;
   top: 2px;
   bottom: 2px;
-  left: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1663,16 +1662,25 @@
   font-weight: var(--font-weight-strong);
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  cursor: grab;
+  touch-action: none;
 }
 
-.timelineLane b span,
-.timelineLane b small {
+.timelineClip:active {
+  cursor: grabbing;
+}
+.timelineClip:focus-visible {
+  outline: 2px solid var(--color-honey);
+  outline-offset: 1px;
+}
+.timelineClip span,
+.timelineClip small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.timelineLane b small {
+.timelineClip small {
   flex: 0 1 auto;
   color: color-mix(in srgb, currentColor 70%, transparent);
   font-size: 7px;
@@ -1691,6 +1699,23 @@
   border-color: #936d2d;
   background: #624717;
   color: #ffe2a5;
+}
+
+.trimStart,
+.trimEnd {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  background: color-mix(in srgb, currentColor 65%, transparent);
+  cursor: ew-resize;
+}
+.trimStart {
+  left: 0;
+}
+.trimEnd {
+  right: 0;
 }
 
 .motionMarkers {
