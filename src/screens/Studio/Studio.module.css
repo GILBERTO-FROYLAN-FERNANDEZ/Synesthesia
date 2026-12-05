@@ -1616,13 +1616,49 @@
 
 .timelinePlayhead {
   position: absolute;
-  z-index: 3;
-  top: -4px;
-  bottom: -4px;
+  z-index: 5;
+  top: -7px;
+  width: 18px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  transform: translateX(-50%);
+}
+
+.timelinePlayhead::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  height: 95px;
+  left: 8px;
   width: 2px;
   background: var(--color-honey);
   box-shadow: 0 0 8px rgba(242, 179, 61, 0.72);
   pointer-events: none;
+}
+
+.timelinePlayhead::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 4px;
+  width: 10px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--color-honey);
+  pointer-events: none;
+}
+
+.timelinePlayheadDragging {
+  cursor: grabbing;
+}
+
+.timelinePlayhead:focus-visible {
+  outline: 2px solid var(--color-honey);
+  outline-offset: 1px;
 }
 
 .timelineLane {
@@ -1743,6 +1779,15 @@
   gap: 5px;
   padding: 9px 8px;
   border-right: 1px solid color-mix(in srgb, var(--color-silt) 38%, transparent);
+}
+
+.versionHelp {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-mist);
+  font-size: 9px;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .versionCard {

@@ -49,3 +49,25 @@ test('Studio clips trim, move, save, and reopen', async ({ page }) => {
     await Promise.all([movement, visual, sound].map((clip) => clip.getAttribute('aria-valuetext'))),
   ).toEqual(positions);
 });
+
+test('Studio timeline playhead drags and keyboard seeks the same preview clock', async ({
+  page,
+}) => {
+  await page.goto('./#/studio');
+  await page.getByRole('button', { name: 'Use Sample' }).click();
+  const playhead = page.getByRole('slider', { name: 'Timeline playhead' });
+  const scrub = page.getByRole('slider', { name: 'Playhead', exact: true });
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
+  await expect(page.getByText('A–D: session snapshots · click + to store')).toBeVisible();
+  await expect(playhead).toHaveAttribute('aria-valuenow', '0');
+  await drag(page, playhead, 100);
+  const moved = Number(await playhead.getAttribute('aria-valuenow'));
+  expect(moved).toBeGreaterThan(0);
+  await expect(scrub).toHaveAttribute('aria-valuenow', moved.toString());
+  await playhead.focus();
+  await page.keyboard.press('Home');
+  await expect(playhead).toHaveAttribute('aria-valuenow', '0');
+  await page.keyboard.press('ArrowRight');
+  await expect(playhead).toHaveAttribute('aria-valuenow', '0.1');
+  await expect(scrub).toHaveAttribute('aria-valuenow', '0.1');
+});

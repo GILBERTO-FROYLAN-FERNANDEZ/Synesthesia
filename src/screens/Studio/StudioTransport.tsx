@@ -216,8 +216,8 @@ function VersionCard({
       }
       title={
         snapshot
-          ? `Select Version ${slot}. Shift-click to replace it with the current composition.`
-          : `Store the current composition in Version ${slot}.`
+          ? `Select saved setup ${slot} to compare or restore it. Shift-click to replace it.`
+          : `Store the current visual, sound and timeline settings in this session's Version ${slot}.`
       }
       onClick={onSelect}
     >
@@ -325,8 +325,6 @@ export function StudioTransport() {
     'Visual';
   const soundName =
     soundMetas().find((material) => material.id === composition?.sound.materialId)?.name ?? 'Sound';
-  const progress =
-    duration > 0 ? Math.min(100, Math.max(0, (transport.position / duration) * 100)) : 0;
   const timeHasTenths = wantsTenths(duration);
   const clips = clipWindows(
     composition?.timeline ?? {
@@ -419,7 +417,11 @@ export function StudioTransport() {
           </button>
         </div>
         <div className={styles.trackStack}>
-          <i className={styles.timelinePlayhead} style={{ left: `${progress}%` }} />
+          <TimelinePlayhead
+            position={transport.position}
+            duration={duration}
+            onSeek={(time, phase) => store().seek(time, phase)}
+          />
           <TimelineLane
             label="Movement"
             name={signature?.name ?? 'Signature'}
@@ -458,6 +460,7 @@ export function StudioTransport() {
       </div>
 
       <div className={styles.versions} role="group" aria-label="Versions">
+        <p className={styles.versionHelp}>A–D: session snapshots · click + to store</p>
         {SLOTS.map((slot) => (
           <VersionCard
             key={slot}
@@ -505,6 +508,82 @@ export function StudioTransport() {
         />
       ) : null}
     </section>
+  );
+}
+
+function TimelinePlayhead({
+  position,
+  duration,
+  onSeek,
+}: {
+  position: number;
+  duration: number;
+  onSeek: (time: number, phase: 'start' | 'change' | 'end') => void;
+}) {
+  const drag = useRef<{ pointerId: number; time: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const timeAt = (element: HTMLDivElement, clientX: number) => {
+    const rect = element.parentElement?.getBoundingClientRect();
+    if (!rect || duration <= 0) return position;
+    const fraction = (clientX - rect.left - 64) / Math.max(1, rect.width - 66);
+    return Math.max(0, Math.min(duration, fraction * duration));
+  };
+  const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || duration <= 0 || drag.current) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.currentTarget.focus({ preventScroll: true });
+    const time = timeAt(event.currentTarget, event.clientX);
+    drag.current = { pointerId: event.pointerId, time };
+    setDragging(true);
+    onSeek(time, 'start');
+  };
+  const pointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const active = drag.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    active.time = timeAt(event.currentTarget, event.clientX);
+    onSeek(active.time, 'change');
+  };
+  const pointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    const active = drag.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    drag.current = null;
+    setDragging(false);
+    onSeek(
+      event.type === 'pointerup' ? timeAt(event.currentTarget, event.clientX) : active.time,
+      'end',
+    );
+  };
+  const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 1 : 0.1;
+    let next: number | null = null;
+    if (event.key === 'ArrowRight') next = position + step;
+    if (event.key === 'ArrowLeft') next = position - step;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = duration;
+    if (next === null) return;
+    event.preventDefault();
+    onSeek(Math.max(0, Math.min(duration, next)), 'end');
+  };
+  return (
+    <div
+      className={`${styles.timelinePlayhead} ${dragging ? styles.timelinePlayheadDragging : ''}`}
+      style={{ left: `calc(64px + (100% - 66px) * ${duration > 0 ? position / duration : 0})` }}
+      role="slider"
+      tabIndex={0}
+      aria-label="Timeline playhead"
+      aria-valuemin={0}
+      aria-valuemax={Number(duration.toFixed(2))}
+      aria-valuenow={Number(position.toFixed(2))}
+      aria-valuetext={`${formatTime(position, wantsTenths(duration))} of ${formatTime(duration, wantsTenths(duration))}`}
+      title="Drag to preview a time. Use arrow keys for precise movement."
+      onPointerDown={pointerDown}
+      onPointerMove={pointerMove}
+      onPointerUp={pointerEnd}
+      onPointerCancel={pointerEnd}
+      onLostPointerCapture={pointerEnd}
+      onKeyDown={keyDown}
+    />
   );
 }
 
