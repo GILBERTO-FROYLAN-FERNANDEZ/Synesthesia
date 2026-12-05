@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_SOUND_GRID,
   SoundGridEngine,
@@ -15,10 +15,12 @@ export interface SoundGridControls {
   /** Camera image under the grid. */
   showCamera: boolean;
   setShowCamera: (show: boolean) => void;
-  /** Grid sound on. Turning it on must come from a click (autoplay policy). */
+  /** Grid sound on. In Perform, the Start Performance click activates it by default. */
   sounding: boolean;
   setSounding: (sounding: boolean) => void;
   error: string | null;
+  starting: boolean;
+  activeCount: number;
 }
 
 /**
@@ -31,12 +33,16 @@ export function useSoundGrid(initial: Partial<SoundGridSettings> = {}): SoundGri
     ...DEFAULT_SOUND_GRID,
     ...initial,
   }));
-  const [shown, setShownState] = useState(false);
+  const [shown, setShownState] = useState(true);
   const [showCamera, setShowCamera] = useState(true);
   const [sounding, setSoundingState] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => () => engine.dispose(), [engine]);
+  const [activeCount, setActiveCount] = useState(0);
+  useEffect(() => engine.subscribe((snapshot) => setActiveCount(snapshot.active.reduce((sum, value) => sum + value, 0))), [engine]);
+  const request = useRef(0);
+  const [starting, setStarting] = useState(false);
+  useEffect(() => () => { request.current++; engine.dispose(); }, [engine]);
 
   const setSettings = useCallback(
     (next: Partial<SoundGridSettings>) => {
@@ -48,16 +54,23 @@ export function useSoundGrid(initial: Partial<SoundGridSettings> = {}): SoundGri
 
   const setSounding = useCallback(
     (on: boolean) => {
+      const token = ++request.current;
       setError(null);
-      setSoundingState(on);
+      setSoundingState(false);
+      setStarting(on);
       if (on) {
         setShownState(true);
-        engine.start().catch(() => {
-          setSoundingState(false);
-          setError('The sound grid could not start on this device.');
+        void engine.start().then(() => {
+          if (token !== request.current) return;
+          setStarting(false);
+          setSoundingState(engine.isSounding);
+        }).catch(() => {
+          if (token !== request.current) return;
+          setStarting(false);
+          setError('Sound could not start. Click Enable sound again and check browser audio permissions.');
         });
       } else {
-        void engine.stop();
+        void engine.stop().catch(() => undefined);
       }
     },
     [engine],
@@ -66,9 +79,8 @@ export function useSoundGrid(initial: Partial<SoundGridSettings> = {}): SoundGri
   const setShown = useCallback(
     (on: boolean) => {
       setShownState(on);
-      if (!on) setSounding(false);
     },
-    [setSounding],
+    [],
   );
 
   return {
@@ -82,5 +94,7 @@ export function useSoundGrid(initial: Partial<SoundGridSettings> = {}): SoundGri
     sounding,
     setSounding,
     error,
+    starting,
+    activeCount,
   };
 }

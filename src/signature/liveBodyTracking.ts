@@ -1,5 +1,5 @@
 import { analysisSize } from './frameGeometry';
-import type { LiveFrameResponse } from './live.worker';
+import type { BodyTrackingPoint, LiveBodyTrackingResponse } from './liveBodyTrackingTypes';
 import type { LiveBodyTrackingFrameRequest } from './liveBodyTracking.worker';
 import {
   type SignatureFrame,
@@ -8,10 +8,9 @@ import {
 export function trackLiveBodyTrackingVideo(
     video: HTMLVideoElement,
     getNoiseFloor: () => number,
-    onMotion: (frame: SignatureFrame, onset: boolean) => void,
-    onError: () => void,
+    onMotion: (frame: SignatureFrame, onset: boolean, points: readonly BodyTrackingPoint[]) => void,
+    onError: (reason: string) => void,
 ): () => void {
-  console.log("Starting live body tracking video...");
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('Cannot read camera frames');
@@ -20,17 +19,18 @@ export function trackLiveBodyTrackingVideo(
   let busy = false;
   let previous = -Infinity;
   let handle = 0;
+  let disposed = false;
   const dispose = () => {
-    video.cancelVideoFrameCallback(handle);
+    if (disposed) return;
+    disposed = true;
+    if (handle) video.cancelVideoFrameCallback(handle);
     bodyTrackingWorker.terminate();
   };
   const fail = (message?: string) => {
-    console.log(
-      'Error occurred in live body tracking worker. ' +
-        (message ? `Message: ${message}` : 'NO MESSAGE'),
-    );
+    if (disposed) return;
+    if (message) console.warn('Body tracking unavailable:', message);
     dispose();
-    onError();
+    onError(message ?? 'Body tracking worker stopped unexpectedly.');
   };
   bodyTrackingWorker.onerror =(event: ErrorEvent) => {
       console.error('worker', {
@@ -41,17 +41,17 @@ export function trackLiveBodyTrackingVideo(
     });
     fail(event.message);
   };
-  bodyTrackingWorker.onmessage = ({ data }: MessageEvent<LiveFrameResponse>) => {
+  bodyTrackingWorker.onmessage = ({ data }: MessageEvent<LiveBodyTrackingResponse>) => {
     busy = false;
     if ('error' in data) {
-      console.error('Worker reported:', data.msg);
       fail(data.msg);
     } else if (data.frame) {
-      onMotion(data.frame, data.onset ?? false);
+      onMotion(data.frame, data.onset ?? false, data.points ?? []);
     }
   };
 
   function capture(_: number, { mediaTime }: VideoFrameCallbackMetadata) {
+    if (disposed) return;
     handle = video.requestVideoFrameCallback(capture);
     if (!ctx || busy || !video.videoWidth || mediaTime - previous < 1 / 30 - 0.001) return;
     try {
@@ -60,10 +60,12 @@ export function trackLiveBodyTrackingVideo(
         canvas.width = width;
         canvas.height = height;
       }
-      ctx.setTransform(-1, 0, 0, 1, width, 0); // Flip Camera horizontally to match the user's perspective.
+      ctx.save();
+      ctx.translate(width, 0);
+      ctx.scale(-1, 1);
       ctx.drawImage(video, 0, 0, width, height);
-      ctx.resetTransform();
-      let rgba = ctx.getImageData(0, 0, width, height).data;
+      ctx.restore();
+      const rgba = ctx.getImageData(0, 0, width, height).data;
       const frame: LiveBodyTrackingFrameRequest = {
         opencvUrl,
         width,
@@ -74,10 +76,9 @@ export function trackLiveBodyTrackingVideo(
       };
       busy = true;
       previous = mediaTime;
-      console.log("Posting frame to body tracking worker...");
       bodyTrackingWorker.postMessage(frame, [rgba.buffer]);
-    } catch {
-      fail("failed");
+    } catch (error) {
+      fail(error instanceof Error ? error.message : 'Could not read camera frame');
     }
   }
   handle = video.requestVideoFrameCallback(capture);

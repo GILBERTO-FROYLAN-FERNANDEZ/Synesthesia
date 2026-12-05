@@ -1,10 +1,12 @@
 import { computeFeatures } from './features';
+import { maskBodyFlow } from './bodyFlowMask';
 import { clamp, percentile } from '../lib/math';
 import { rgbaToGray } from './frameGeometry';
 import { applySoftThreshold } from './noiseFloor';
 import { FarnebackFlow, loadOpenCv } from './opencv';
 import { gridSize, poolFlow } from './pool';
-import type { LiveFrameResponse } from './live.worker';
+import { BODY_PLAYING_LANDMARKS, type BodyTrackingPoint, type LiveBodyTrackingResponse } from './liveBodyTrackingTypes';
+import type * as TasksVision from '@mediapipe/tasks-vision';
 import {
   DEFAULT_FARNEBACK,
   FEATURE_NAMES,
@@ -13,13 +15,11 @@ import {
   type FeatureName,
   type SignatureFrame,
 } from './types';
-type PoseModule = typeof import('@mediapipe/tasks-vision');
 type PoseLandmarkerInstance =
-  Awaited<ReturnType<PoseModule['PoseLandmarker']['createFromOptions']>>;
+  Awaited<ReturnType<typeof TasksVision.PoseLandmarker.createFromOptions>>;
 type PoseLandmarkerResult =
   Awaited<ReturnType<PoseLandmarkerInstance['detectForVideo']>>;
 
-console.log("Body-tracking worker started");
 
 const HISTORY_FRAMES = 16;
 let tracker: FarnebackFlow | undefined;
@@ -50,36 +50,49 @@ self.onmessage = async ({ data }: MessageEvent<LiveBodyTrackingFrameRequest>) =>
     const frame = new ImageData(data.rgba, data.width, data.height);
     const res = poseLandmarker.detectForVideo(frame, data.timestamp * 1000);
     const masks = createMasksFromLandmarks(res);
-
-    await computeSignatureFrame(data, masks);
+    const landmarks = res.landmarks?.[0] ?? [];
+    const points: BodyTrackingPoint[] = BODY_PLAYING_LANDMARKS.map((index) => {
+      const point = landmarks[index];
+      return point && Number.isFinite(point.x) && Number.isFinite(point.y)
+        ? { x: point.x, y: point.y, visibility: point.visibility ?? 1 }
+        : { x: 0, y: 0, visibility: 0 };
+    });
+    await computeSignatureFrame(data, masks, points);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     console.error('Worker exception:', error);
-    self.postMessage({ error: true, msg } satisfies LiveFrameResponse);
+    self.postMessage({ error: true, msg } satisfies LiveBodyTrackingResponse);
   }
 };
 async function initializeModel(): Promise<PoseLandmarkerInstance> {
-  console.log("Initializing PoseLandmarker model...");  
     const { FilesetResolver, PoseLandmarker } =
       await import('@mediapipe/tasks-vision');
 
-    console.log('MediaPipe package loaded');
     const vision = await FilesetResolver.forVisionTasks(
         new URL('/vendor/mediapipe/', self.location.origin).href,
         true
     );
 
-    const poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: new URL(
-            '/vendor/mediapipe/pose_landmarker_lite.task',
-            self.location.origin,
-          ).href, delegate: "GPU" },
-        runningMode: "VIDEO",
-        numPoses: NUM_POSES,
-        outputSegmentationMasks: true
-    });
-    console.log("PoseLandmarker model initialized.");
-    return poseLandmarker;
+    const modelAssetPath = new URL(
+      '/vendor/mediapipe/pose_landmarker_lite.task',
+      self.location.origin,
+    ).href;
+    const options = {
+      runningMode: 'VIDEO' as const,
+      numPoses: NUM_POSES,
+      outputSegmentationMasks: true,
+    };
+    try {
+      return await PoseLandmarker.createFromOptions(vision, {
+        ...options,
+        baseOptions: { modelAssetPath, delegate: 'GPU' },
+      });
+    } catch {
+      return PoseLandmarker.createFromOptions(vision, {
+        ...options,
+        baseOptions: { modelAssetPath, delegate: 'CPU' },
+      });
+    }
 }
 
 /**
@@ -87,13 +100,9 @@ async function initializeModel(): Promise<PoseLandmarkerInstance> {
  */
 function createMasksFromLandmarks(res: PoseLandmarkerResult): Uint8Array<ArrayBufferLike>[] {
     const segmentation_masks = res.segmentationMasks;
-    if (!segmentation_masks) {
-        throw new Error("Segmentation masks not available");
-    }
+    if (!segmentation_masks || segmentation_masks.length === 0) return [];
     const landmarks = res.landmarks;
-    if (!landmarks) {
-        throw new Error("Landmarks not available");
-    }
+    if (!landmarks || landmarks.length === 0) return [];
 
     const masks = []
     for (let i = 0; i < segmentation_masks.length; i++) {
@@ -105,57 +114,17 @@ function createMasksFromLandmarks(res: PoseLandmarkerResult): Uint8Array<ArrayBu
     }
     return masks
 }
-// /**
-//  * Masks the RGBA data based on the provided ML segmentation masks
-//  * @param masks - Array of segmentation masks
-//  * @param data - Live body tracking frame request
-//  */
-// function maskData(masks: Uint8Array<ArrayBufferLike>[], data: LiveBodyTrackingFrameRequest) {
-//   const THRESHOLD = 128; // Threshold value for masking
-//   let count = 0; // Count of masked pixels
-//   for (var mask of masks) {
-//     if (mask.length !== data.rgba.length / 4) {
-//       throw new Error(`Mask size ${mask.length} does not match ${data.rgba.length / 4} RGBA pixels`);
-//     }
+/**
+ * Masks the RGBA data based on the provided ML segmentation masks
+ * @param masks - Array of segmentation masks
+ * @param data - Live body tracking frame request
+ */
+async function computeSignatureFrame(data: LiveBodyTrackingFrameRequest, masks: readonly Uint8Array[], points: BodyTrackingPoint[]): Promise<void> {
+  const { width, height, timestamp, rgba, opencvUrl, noiseFloor } = data;
 
-//     for (let i = 0, p=0; i < data.rgba.length; i+=4, p++) {
-//       if (mask[p] < THRESHOLD) {
-//         data.rgba[i] = 0;
-//         data.rgba[i+1] = 0;
-//         data.rgba[i+2] = 0;
-//         data.rgba[i+3] = 0;
-//         count++;
-//       }
-//     }
-//   }
-//   console.log("Mask Percentage: " + count / (data.rgba.length / 4) * 100 + "%");
-// }
-function mask_flow(flow: Float32Array<ArrayBufferLike>, masks: Uint8Array<ArrayBufferLike>[]) {
-  const THRESHOLD = 128; // Threshold value for masking
-  let count = 0; // Count of masked pixels
-  for (var mask of masks) {
-    if (mask.length !== flow.length/2) {
-      throw new Error(`Mask size ${mask.length} does not match ${flow.length/2} flow length`);
-    }
-
-    for (let i = 0, p=0; i < flow.length; i+=2, p++) {
-      if (mask[p] < THRESHOLD) {
-        flow[i] = 0;
-        flow[i+1] = 0;
-        count++;
-      }
-    }
-  }
-  // console.log("Mask Percentage: " + count / (flow.length / 2) * 100 + "%");
-}
-
-
-async function computeSignatureFrame(data: LiveBodyTrackingFrameRequest, masks: Uint8Array<ArrayBufferLike>[]): Promise<void> {
-  const { width, height, timestamp, rgba, opencvUrl, noiseFloor } = data;  
-  
   const gray = new Uint8Array(width * height);
-  rgbaToGray(rgba, gray);  
-  
+  rgbaToGray(rgba, gray);
+
   const { cols, rows } = gridSize(24, width, height);
   const stride = cols * rows * 2;
   const dt = previousTime === undefined ? 0 : timestamp - previousTime;
@@ -172,12 +141,12 @@ async function computeSignatureFrame(data: LiveBodyTrackingFrameRequest, masks: 
   previousTime = timestamp;
   const flow = tracker.push(gray);
   if (!flow || !history) {
-    self.postMessage({ frame: null } satisfies LiveFrameResponse);
+    self.postMessage({ frame: null, points } satisfies LiveBodyTrackingResponse);
     return;
   }
 
   const fps = 1 / dt;
-  mask_flow(flow, masks)
+  maskBodyFlow(flow, masks);
   const raw = poolFlow(flow, width, height, cols, rows, fps, new Float32Array(stride));
   if (frameCount === HISTORY_FRAMES) history.copyWithin(0, stride);
   else frameCount++;
@@ -212,6 +181,6 @@ async function computeSignatureFrame(data: LiveBodyTrackingFrameRequest, masks: 
     }
   }
   const frame: SignatureFrame = { t: 0, cols, rows, field, features, normalized, inTail: false };
-  const response: LiveFrameResponse = { frame, onset: series.onsets.includes(frameCount - 1) };
+  const response: LiveBodyTrackingResponse = { frame, onset: series.onsets.includes(frameCount - 1), points };
   self.postMessage(response, { transfer: [field.buffer] });
 }

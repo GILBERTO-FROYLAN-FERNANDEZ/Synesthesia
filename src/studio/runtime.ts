@@ -36,8 +36,14 @@ import {
 } from '../materials/types';
 import { getVisualContext, releaseVisualContext } from '../materials/visual/shared/gl';
 import { renderOffscreen } from '../perf/offscreenRender';
-import { samplerConfigFor } from '../render/timeline';
-import { createSampler } from '../signature/sampler';
+import {
+  ClipTimelineSampler,
+  SoundClipSampler,
+  clipActive,
+  clipWindows,
+  createTimelineSampler,
+  samplerConfigFor,
+} from '../render/timeline';
 import type { KineticSignature, SignatureSampler } from '../signature/types';
 import { WallClock, type PlaybackClock } from './clock';
 import { backingSize, fitAspect, type Box } from './layout';
@@ -130,9 +136,11 @@ export class StudioRuntime {
   private readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext | null;
   private readonly sampler: SignatureSampler;
+  private readonly soundSampler: SoundClipSampler | null;
   private readonly live: boolean;
   private readonly wallClock: WallClock;
   private readonly sound: StudioSound | null;
+  private soundWindowMuted: boolean | null = null;
   private clock: PlaybackClock;
   private composition: Composition;
   private quality: Quality;
@@ -171,8 +179,11 @@ export class StudioRuntime {
     this.loop = options.loop;
     this.live = options.liveSampler !== undefined;
     this.sampler =
-      options.liveSampler ??
-      createSampler(options.signature, samplerConfigFor(options.composition.timeline));
+      options.liveSampler ?? createTimelineSampler(options.signature, options.composition.timeline);
+    this.soundSampler =
+      this.sampler instanceof ClipTimelineSampler
+        ? new SoundClipSampler(this.sampler, options.composition.timeline)
+        : null;
     this.wallClock = new WallClock({
       duration: () => this.sampler.duration,
       onEnded: () => this.wake(),
@@ -200,7 +211,7 @@ export class StudioRuntime {
     this.sound =
       options.sound === false
         ? null
-        : StudioSound.create(this.sampler, {
+        : StudioSound.create(this.soundSampler ?? this.sampler, {
             ready: (ready) => {
               if (this.sound) this.switchClock(ready ? this.sound.clock : this.wallClock);
             },
@@ -211,6 +222,7 @@ export class StudioRuntime {
       this.sound.engine.onEnded = () => this.wake();
       this.sound.clock.setLoop(this.loop);
       this.sound.apply(null, this.composition);
+      this.applySoundMute(0);
     } else if (options.sound !== false) {
       this.events.sound('no-audio');
     }
@@ -305,12 +317,16 @@ export class StudioRuntime {
     const changes = snapshotChanges(prev, next);
     const timelineChanged = changes.timeline;
     if (timelineChanged) {
-      this.sampler.configure(samplerConfigFor(next.timeline));
+      if (this.sampler instanceof ClipTimelineSampler) this.sampler.setTimeline(next.timeline);
+      else this.sampler.configure(samplerConfigFor(next.timeline));
+      this.soundSampler?.setTimeline(next.timeline);
       this.sound?.timelineChanged();
       this.wallClock.timelineChanged();
       this.emitTimeline();
     }
     this.sound?.apply(prev, next);
+    this.soundWindowMuted = null;
+    this.applySoundMute(this.clock.now());
 
     if (changes.visualMaterial || changes.seed) {
       void this.mountVisual();
@@ -324,7 +340,7 @@ export class StudioRuntime {
       }
       if (timelineChanged) this.reseekVisual();
     }
-    if (prev.mute.visual !== next.mute.visual) this.applyVisualMute();
+    if (timelineChanged || prev.mute.visual !== next.mute.visual) this.applyVisualMute();
     if (prev.render.width !== next.render.width || prev.render.height !== next.render.height) {
       this.layout();
     }
@@ -483,10 +499,22 @@ export class StudioRuntime {
   }
 
   private applyVisualMute(): void {
-    const muted = this.composition.mute.visual;
+    const muted =
+      this.composition.mute.visual ||
+      !clipActive(this.composition.timeline, 'visual', this.clock.now(), this.sampler.duration);
     this.canvas.style.visibility = muted ? 'hidden' : 'visible';
     if (!muted) this.needsDraw = true;
     this.wake();
+  }
+
+  private applySoundMute(t: number): void {
+    if (!this.sound) return;
+    const muted =
+      this.composition.mute.sound ||
+      !clipActive(this.composition.timeline, 'sound', t, this.sampler.duration);
+    if (muted === this.soundWindowMuted) return;
+    this.soundWindowMuted = muted;
+    this.sound.engine.setMuted(muted);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -503,6 +531,12 @@ export class StudioRuntime {
     const interval = this.lastFrameTs > 0 ? ts - this.lastFrameTs : 16.7;
     this.lastFrameTs = ts;
     const t = this.seekHold.apply(this.clock.now(ts), ts);
+    this.canvas.style.visibility =
+      this.composition.mute.visual ||
+      !clipActive(this.composition.timeline, 'visual', t, this.sampler.duration)
+        ? 'hidden'
+        : 'visible';
+    this.applySoundMute(t);
     this.advance(t, ts, interval);
     this.overlay?.sync(t, this.clock.playing);
     this.emitTransport(ts, false, t);
@@ -593,7 +627,7 @@ export class StudioRuntime {
     const duration = this.sampler.duration;
     this.events.timeline({
       duration,
-      tailStart: Math.max(0, duration - this.composition.timeline.tailSec),
+      tailStart: clipWindows(this.composition.timeline, duration).movement.endSec,
       markers: this.sampler.onsetsBetween(0, duration),
     });
   }

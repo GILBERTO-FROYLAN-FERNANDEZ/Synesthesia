@@ -14,6 +14,7 @@ export interface CardAction {
 
 export interface LibraryCardProps {
   name: string;
+  kind?: string;
   /** Data URL of the wake (signature sketch or composition still); none shows a placeholder. */
   thumbnail?: string;
   /** Short plain lines under the name. */
@@ -39,13 +40,16 @@ export interface LibraryCardProps {
 function PlaceholderWake() {
   return (
     <svg className={styles.placeholder} viewBox="0 0 240 135" aria-hidden="true" focusable="false">
-      <path
-        d="M20 84 C 70 40, 110 110, 150 64 S 210 56, 222 70"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
+      {Array.from({ length: 12 }, (_, i) => (
+        <path
+          key={i}
+          d={`M-20 ${65 + i * 3} C 50 ${-15 + i * 5}, 100 ${150 - i * 2}, 160 ${98 - i} S 225 ${72 - i * 2}, 260 ${35 + i * 2}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          opacity={0.25 + i * 0.055}
+        />
+      ))}
     </svg>
   );
 }
@@ -53,6 +57,7 @@ function PlaceholderWake() {
 /** One signature, album or composition in a Library list: the wake first, the chrome quiet. */
 export function LibraryCard({
   name,
+  kind,
   thumbnail,
   details,
   warning,
@@ -105,6 +110,7 @@ export function LibraryCard({
         </div>
       )}
       <div className={styles.body}>
+        {kind && <p className={styles.kind}>{kind}</p>}
         {renaming ? (
           <InlineRename
             value={name}

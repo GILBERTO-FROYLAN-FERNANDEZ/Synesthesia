@@ -18,6 +18,7 @@ export interface AlbumsSectionProps {
   /** Run an action under the Library's busy label; failures become a notice. */
   run: <T>(label: string, task: () => Promise<T>) => Promise<T | undefined>;
   busy: boolean;
+  query?: string;
 }
 
 const albumTitle = (title: string) => title || 'Untitled album';
@@ -27,7 +28,7 @@ const albumTitle = (title: string) => title || 'Untitled album';
  * counts, and when it last changed (the album or any of its tracks). The Library screen
  * keeps the album store fresh.
  */
-export function AlbumsSection({ notify, run, busy }: AlbumsSectionProps) {
+export function AlbumsSection({ notify, run, busy, query = '' }: AlbumsSectionProps) {
   const { status, error, albums } = useAlbumStore(
     useShallow((s) => ({ status: s.status, error: s.error, albums: s.albums })),
   );
@@ -83,6 +84,13 @@ export function AlbumsSection({ notify, run, busy }: AlbumsSectionProps) {
     headingRef.current?.focus();
   };
 
+  const visible = albums.filter(({ album }) =>
+    (albumTitle(album.title) + ' ' + signatureName(album.signature.name))
+      .toLocaleLowerCase()
+      .includes(query.trim().toLocaleLowerCase()),
+  );
+  if (status !== 'error' && visible.length === 0) return null;
+
   return (
     <section className={styles.section} aria-labelledby="albums-heading">
       <div className={styles.sectionHead}>
@@ -105,13 +113,14 @@ export function AlbumsSection({ notify, run, busy }: AlbumsSectionProps) {
         ) : null
       ) : (
         <ul className={styles.grid} aria-labelledby="albums-heading">
-          {albums.map((summary) => {
+          {visible.map((summary) => {
             const { album, counts } = summary;
             const title = albumTitle(album.title);
             return (
               <LibraryCard
                 key={album.id}
                 name={title}
+                kind="Album"
                 thumbnail={thumbnailFor(summary)}
                 details={[
                   `From “${signatureName(album.signature.name)}” · ${countOf(album.compositionIds.length, 'track', 'tracks')}`,

@@ -31,7 +31,6 @@ let frameCount = 0;
 
 self.onmessage = async ({ data }: MessageEvent<LiveFrameRequest>) => {
   try {
-    console.log("Processing frame in live worker...");
     const { width, height, timestamp, gray, opencvUrl, noiseFloor } = data;
     const { cols, rows } = gridSize(24, width, height);
     const stride = cols * rows * 2;
@@ -90,7 +89,8 @@ self.onmessage = async ({ data }: MessageEvent<LiveFrameRequest>) => {
     const frame: SignatureFrame = { t: 0, cols, rows, field, features, normalized, inTail: false };
     const response: LiveFrameResponse = { frame, onset: series.onsets.includes(frameCount - 1) };
     self.postMessage(response, { transfer: [field.buffer] });
-  } catch (e: any) {
-    self.postMessage({ error: true, msg: e.message } satisfies LiveFrameResponse);
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    self.postMessage({ error: true, msg } satisfies LiveFrameResponse);
   }
 };
