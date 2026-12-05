@@ -171,7 +171,12 @@ describe('composition files', () => {
       duration: 12.5,
       recordedAt: '2026-10-20T08:58:00.000Z',
       recordingStatus: 'generated-only' as const,
-      mappingSettings: { intensity: 1.2, volume: 0.7, muted: false, sensitivity: 1, bodyTrackingEnabled: true },
+      mappingSettings: {
+        intensity: 1.2, volume: 0.7, muted: false, sensitivity: 1, bodyTrackingEnabled: true,
+        liveSoundSource: 'grid' as const,
+        usedSoundGrid: true,
+        soundGrid: { size: 2, mode: 'both' as const, voice: 'glass', scale: 'minor', root: 48, volume: 0.6, response: 0.5 },
+      },
       timestampedSettingChanges: [
         {
           atSec: 2,

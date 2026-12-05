@@ -34,10 +34,12 @@ test('live camera recording becomes an editable Library composition', async ({ p
   await viscosity.press('ArrowRight');
   const savedViscosity = Number(await viscosity.getAttribute('aria-valuenow'));
   expect(savedViscosity).toBeGreaterThan(0.5);
-  await page.getByRole('switch', { name: 'Record original camera separately' }).check();
-  await page.getByRole('button', { name: 'Start Recording' }).click();
+  await page.getByRole('button', { name: 'Record', exact: true }).click();
+  await page.getByRole('button', { name: /Record Performance/ }).click();
+  await page.getByRole('checkbox', { name: /Record original camera separately/ }).check();
+  await page.getByRole('button', { name: 'Start recording' }).click();
   await page.waitForTimeout(2_000);
-  await page.getByRole('button', { name: 'Stop Performance' }).click();
+  await page.getByRole('button', { name: 'Review & Save' }).click();
 
   await expect(page.getByText('Session Review', { exact: true })).toBeVisible();
   await expect(page.getByText(/real camera-derived frames/)).toBeVisible();
@@ -47,8 +49,9 @@ test('live camera recording becomes an editable Library composition', async ({ p
   await expect(compositions.getByRole('listitem')).toHaveCount(1);
   await page.reload();
   await expect(compositions.getByRole('listitem')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Library actions' }).click();
   const backupDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Back up everything' }).click();
+  await page.getByRole('menuitem', { name: 'Back up everything' }).click();
   const backup = await backupDownload;
   const backupFiles = unzipSync(new Uint8Array(readFileSync(await backup.path())));
   expect(Object.keys(backupFiles).filter((path) => path.startsWith('media/'))).toHaveLength(2);

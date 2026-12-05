@@ -165,6 +165,10 @@ test('reads Katie version-one grid presets without replacing their grid data', a
   await page.getByRole('button', { name: 'Use in Perform' }).click();
   await expect(page.getByLabel('Saved preset')).toContainText('Katie grid');
   await expect(
-    page.getByText(/Katie grid preset: visual and sensitivity apply here/),
+    page.getByText('This preset includes Sound Grid settings. Perform can play them after you enable sound.'),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Enable Camera' }).click();
+  await page.getByRole('button', { name: /Start Performance/ }).click();
+  await page.getByRole('radiogroup', { name: 'Material properties' }).getByRole('radio', { name: 'Sound' }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Sound source' }).getByRole('radio', { name: 'Sound Grid' })).toBeChecked();
 });

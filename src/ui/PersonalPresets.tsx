@@ -128,10 +128,9 @@ export function PersonalPresets({
       >
         Save current settings
       </Button>
-      {selected?.preset.settings.soundGrid && !selected.preset.settings.sound && (
+      {selected?.preset.settings.soundGrid && (
         <small className={styles.note}>
-          Katie grid preset: visual and sensitivity apply here. Its sound grid settings remain
-          saved.
+          This preset includes Sound Grid settings. Perform can play them after you enable sound.
         </small>
       )}
       {message && (

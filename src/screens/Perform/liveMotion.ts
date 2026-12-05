@@ -66,7 +66,7 @@ export class LiveMotionTracker {
   private running = false;
   private bodyTrackingEnabled = true;
   private bodyFrames = 0;
-  onFrame: ((frame: SignatureFrame) => void) | null = null;
+  onFrame: ((frame: SignatureFrame, onset: boolean) => void) | null = null;
   onTrackingState: ((state: LiveTrackingState) => void) | null = null;
 
   constructor(video: HTMLVideoElement) {
@@ -143,7 +143,10 @@ export class LiveMotionTracker {
           this.bodyFrames++;
           this.current = { ...frame, t: (performance.now() - this.captureStarted) / 1000 };
           this.captureField(this.resampleField(frame), this.current.t);
-          this.onFrame?.(this.current);
+          const onset = frame.features.surge > 0.12 && frame.features.peak > 0.01
+            && this.current.t - this.lastOnset > 0.1;
+          if (onset) this.lastOnset = this.current.t;
+          this.onFrame?.(this.current, onset);
         },
         (reason) => this.useBlockTracker(reason),
       );
@@ -311,9 +314,10 @@ export class LiveMotionTracker {
     const acceleration = Math.abs(spatial.energy - this.previousEnergy) / dt;
     const surge = (spatial.energy - this.previousEnergy) / dt;
     const jerk = Math.abs(acceleration - this.previousAcceleration) / dt;
+    const elapsedSec = (now - this.captureStarted) / 1000;
     const isOnset =
-      surge > 0.12 && spatial.peak > 0.01 && now / 1000 - this.lastOnset > 0.1;
-    if (isOnset) this.lastOnset = now / 1000;
+      surge > 0.12 && spatial.peak > 0.01 && elapsedSec - this.lastOnset > 0.1;
+    if (isOnset) this.lastOnset = elapsedSec;
     this.previousEnergy = spatial.energy;
     this.previousAcceleration = acceleration;
     const features = {
@@ -324,7 +328,7 @@ export class LiveMotionTracker {
       continuity: 1 / (1 + jerk),
     } as SignatureFrame['features'];
     this.current = {
-      t: (now - this.captureStarted) / 1000,
+      t: elapsedSec,
       cols: COLS,
       rows: ROWS,
       field,
@@ -333,6 +337,6 @@ export class LiveMotionTracker {
       inTail: false,
     };
     this.captureField(field, this.current.t);
-    this.onFrame?.(this.current);
+    this.onFrame?.(this.current, isOnset);
   };
 }

@@ -21,6 +21,7 @@ import { resolvePreset } from '../../library/presetFiles';
 import styles from './CameraSetupScreen.module.css';
 import { useCamera } from './useCamera';
 import { beginPerformance } from './liveSession';
+import { playableSoundGridSettings } from './soundGridPreset';
 
 type SoundState = 'idle' | 'loading' | 'playing' | 'error';
 
@@ -213,6 +214,8 @@ export function CameraSetupScreen() {
       muted,
       sensitivity: presetSettings?.sensitivity ?? 1,
       recordSource: false,
+      liveSoundSource: presetSettings?.soundGrid ? 'grid' : 'material',
+      soundGrid: playableSoundGridSettings(presetSettings?.soundGrid),
     });
     navigate('/perform/live');
   };
@@ -455,9 +458,9 @@ export function CameraSetupScreen() {
             setVisualId(preset.visual.materialId);
             if (preset.sound) setSoundId(preset.sound.materialId);
             if (preset.volume !== undefined) setVolume(Math.round(preset.volume * 100));
-            return preset.sound
-              ? undefined
-              : 'Visual settings are ready. Katie’s grid sound remains saved; choose a sound material here.';
+            return preset.soundGrid
+              ? 'Sound Grid settings are ready for Perform. Enable sound there to play the grid.'
+              : undefined;
           }}
         />
       </section>

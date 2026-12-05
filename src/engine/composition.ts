@@ -64,6 +64,17 @@ export interface PerformanceMetadata {
     muted: boolean;
     sensitivity: number;
     bodyTrackingEnabled?: boolean;
+    liveSoundSource?: 'grid' | 'material';
+    soundGrid?: {
+      size: number;
+      mode: 'hold' | 'strike' | 'both';
+      voice: string;
+      scale: string;
+      root: number;
+      volume: number;
+      response: number;
+    };
+    usedSoundGrid?: boolean;
   };
   timestampedSettingChanges?: TimestampedSettingChange[];
   duration?: number;

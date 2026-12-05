@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import type { TimestampedSettingChange } from '../../engine/composition';
 import { completeValues } from '../../engine/propertyModel';
@@ -17,12 +17,18 @@ import { MotionResponsePicker, mappingForResponse, responseAvailable, responseFo
 import { MOVEMENT_ZONE_NAMES, MovementZoneOverlay } from '../../ui/MovementZoneOverlay';
 import { PropertyPanel } from '../../ui/PropertyPanel';
 import { PersonalPresets } from '../../ui/PersonalPresets';
+import { Record } from '../Recording/Record';
+import type { LiveRecordingInput } from '../Recording/liveRecordingTypes';
+import { useSoundGrid } from '../Studio/SoundGrid/useSoundGrid';
+import { SoundGridPanel } from '../Studio/SoundGrid/SoundGridPanel';
+import { SoundGridCamera } from '../Studio/SoundGrid/SoundGridCamera';
 import type { MotionPresetSettings } from '../../library/motionPresets';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { Slider } from '../../ui/Slider';
 import { Toggle } from '../../ui/Toggle';
 import { useManualSound } from '../Collaborative/useManualSound';
 import { LivePerformanceRuntime } from './liveRuntime';
+import { playableSoundGridSettings } from './soundGridPreset';
 import type { LiveTrackingState } from './liveMotion';
 import { motionRegion } from '../Collaborative/motionGrid';
 import {
@@ -44,6 +50,7 @@ export function PerformanceScreen() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<LivePerformanceRuntime | null>(null);
+  const motionListenerRef = useRef<LiveRecordingInput['onFrame']>(undefined);
   const changesRef = useRef<TimestampedSettingChange[]>([]);
   const startedRef = useRef(0);
   const abandonTimerRef = useRef<number | null>(null);
@@ -67,7 +74,8 @@ export function PerformanceScreen() {
   });
   const settingsRef = useRef(settings);
   const [elapsed, setElapsed] = useState(0);
-  const [recording, setRecording] = useState(false);
+  const [motionActive, setMotionActive] = useState(false);
+  const [videoState, setVideoState] = useState<'idle' | 'recording' | 'finalizing' | 'ready'>('idle');
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [energy, setEnergy] = useState(0);
   const [soundActive, setSoundActive] = useState(false);
@@ -81,6 +89,28 @@ export function PerformanceScreen() {
   const [activeRegion, setActiveRegion] = useState<number | null>(null);
   const [cameraAspect, setCameraAspect] = useState('16 / 9');
   const [busy, setBusy] = useState(false);
+  const [runtimeReady, setRuntimeReady] = useState(false);
+  const [recordingOverlay, setRecordingOverlay] = useState<HTMLDivElement | null>(null);
+  const grid = useSoundGrid(session?.settings.soundGrid);
+  const [gridMode, setGridMode] = useState(session?.settings.liveSoundSource === 'grid');
+  const usedGridRef = useRef(gridMode);
+  const recordingInput = useMemo<LiveRecordingInput>(() => ({
+    getVideoElement: () => videoRef.current,
+    getVideoTrack: () => session?.stream.getVideoTracks()[0] ?? null,
+    getNoiseFloor: () => 0.002 / settingsRef.current.sensitivity,
+    getAppearance: () => ({
+      ...settingsRef.current,
+      visualProperties: { ...settingsRef.current.visualProperties },
+      soundProperties: { ...settingsRef.current.soundProperties },
+    }),
+    onRecordingStateChange: setMotionActive,
+    subscribeFrames: (listener) => {
+      motionListenerRef.current = listener;
+      return () => {
+        if (motionListenerRef.current === listener) motionListenerRef.current = undefined;
+      };
+    },
+  }), [session?.stream]);
   const soundPreview = useManualSound(settings.volume * 100, settings.muted, 1, settings.soundProperties);
 
   useEffect(() => {
@@ -115,8 +145,9 @@ export function PerformanceScreen() {
     let disposed = false;
     let runtime: LivePerformanceRuntime | null = null;
     try {
-      runtime = new LivePerformanceRuntime(video, canvas, session.stream);
+      runtime = new LivePerformanceRuntime(video, canvas, session.stream, grid.engine);
       runtimeRef.current = runtime;
+      runtime.setGridMode(gridMode);
       runtime.onActivity = setSoundActive;
       runtime.onTrackingState = (state) => {
         setTrackingState(state);
@@ -134,6 +165,7 @@ export function PerformanceScreen() {
       try {
         const visual = await activeRuntime.start(settingsRef.current);
         if (disposed) return;
+        setRuntimeReady(true);
         if (visual.fallbackFrom) {
           change({
             visualId: visual.id,
@@ -144,9 +176,10 @@ export function PerformanceScreen() {
             `${getVisualMaterial(visual.fallbackFrom)?.meta.name ?? 'The selected visual'} cannot render on this graphics card. Showing ${getVisualMaterial(visual.id)?.meta.name ?? visual.id} instead.`,
           );
         }
-        activeRuntime.onMotion = (frame) => {
+        activeRuntime.onMotion = (frame, onset) => {
           setEnergy(Math.min(1, frame.features.energy * 5));
           setActiveRegion(frame.features.energy >= 0.01 ? motionRegion(frame) : null);
+          motionListenerRef.current?.({ frame, onset, timestampSec: frame.t });
         };
       } catch (caught) {
         if (disposed) return;
@@ -167,6 +200,9 @@ export function PerformanceScreen() {
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.remove();
       if (activeRuntime) {
+        activeRuntime.onMotion = null;
+        activeRuntime.tracker.onFrame = null;
+        void grid.engine.stop().catch(() => undefined);
         void activeRuntime.stopRecording().catch(() => undefined).then(() => activeRuntime.stop());
       }
       runtimeRef.current = null;
@@ -210,6 +246,15 @@ export function PerformanceScreen() {
       soundProperties: { ...next.soundProperties },
       bodyTrackingEnabled: next.bodyTrackingEnabled,
     });
+  };
+
+  const chooseSoundMode = (value: number) => {
+    const enabled = value === 0;
+    setGridMode(enabled);
+    if (enabled) usedGridRef.current = true;
+    if (!enabled) grid.setSounding(false);
+    runtimeRef.current?.setGridMode(enabled);
+    if (enabled) setInspectorTab(1);
   };
 
   const selectVisual = async (visualId: string) => {
@@ -287,6 +332,12 @@ export function PerformanceScreen() {
       await runtime.setSound(preset.sound.materialId);
       runtime.setSoundProperties(preset.sound.properties);
     }
+    if (preset.soundGrid) {
+      grid.setSettings(playableSoundGridSettings(preset.soundGrid) ?? {});
+      chooseSoundMode(0);
+    } else if (preset.sound) {
+      chooseSoundMode(1);
+    }
     const visual = await runtime.setVisual(preset.visual.materialId, preset.visual.properties, preset.visual.mapping ?? 'displacement');
     if (!visual) throw new Error('This preset’s visual could not start.');
     change({
@@ -301,24 +352,35 @@ export function PerformanceScreen() {
       ...(preset.volume !== undefined ? { volume: preset.volume } : {}),
     });
     setVisualNotice(visual.fallbackFrom ? 'Preset visual needed a graphics fallback on this device.' : null);
-    return preset.sound ? undefined : 'Applied visual and sensitivity. Katie’s grid sound remains saved; live sound is unchanged.';
+    return preset.soundGrid ? 'Applied visual settings and Sound Grid. Enable sound to play the grid.' : undefined;
   };
 
-  const toggleRecording = async () => {
+  const startVideoRecording = (includeSource: boolean): Promise<boolean> => {
     const runtime = runtimeRef.current;
-    if (!runtime) return;
+    if (!runtime) return Promise.resolve(false);
     setError(null);
     try {
-      if (recording) {
-        await runtime.stopRecording();
-        setRecording(false);
-      } else {
-        runtime.startRecording(settings.recordSource);
-        setRecording(true);
-      }
+      runtime.startRecording(includeSource);
+      change({ recordSource: includeSource });
+      setVideoState('recording');
+      return Promise.resolve(true);
     } catch (caught) {
-      setRecording(false);
       setError(caught instanceof Error ? caught.message : 'Recording could not start.');
+      return Promise.resolve(false);
+    }
+  };
+
+  const stopVideoRecording = async () => {
+    const runtime = runtimeRef.current;
+    if (!runtime || videoState !== 'recording') return;
+    setVideoState('finalizing');
+    try {
+      const parts = await runtime.stopRecording();
+      setVideoState(parts.generated || parts.source ? 'ready' : 'idle');
+      if (runtime.recordingError) setError(runtime.recordingError);
+    } catch (caught) {
+      setVideoState('ready');
+      setError(caught instanceof Error ? caught.message : 'Recording could not be finalized.');
     }
   };
 
@@ -369,7 +431,12 @@ export function PerformanceScreen() {
         name: defaultName,
         recordedAt: session.startedAt,
         duration,
-        settings: settingsRef.current,
+        settings: {
+          ...settingsRef.current,
+          liveSoundSource: gridMode ? 'grid' : 'material',
+          soundGrid: { ...grid.settings },
+          usedSoundGrid: usedGridRef.current,
+        },
         settingChanges: changesRef.current,
         signature,
         generated: recorded.generated,
@@ -414,7 +481,7 @@ export function PerformanceScreen() {
           <h1>Live movement instrument</h1>
         </div>
         <div className={styles.liveState}>
-          {recording ? <span className={styles.rec}>REC {clock(recordingDuration)}</span> : null}
+          {videoState === 'recording' ? <span className={styles.rec}>REC {clock(recordingDuration)}</span> : null}
           <span>{clock(elapsed)}</span>
           <span>{status}</span>
         </div>
@@ -439,7 +506,7 @@ export function PerformanceScreen() {
                 if (videoWidth && videoHeight) setCameraAspect(`${videoWidth} / ${videoHeight}`);
               }}
             />
-            {showMovementZones ? <MovementZoneOverlay activeRegion={activeRegion} /> : null}
+            {gridMode ? (grid.shown ? <SoundGridCamera engine={grid.engine} source={videoRef} showCamera={grid.showCamera} overlayOnly className="integrated-sound-grid" /> : null) : showMovementZones ? <MovementZoneOverlay activeRegion={activeRegion} /> : null}
             <span className={styles.cameraName}>{session.cameraName || 'Active camera'}</span>
           </div>
           <div className={styles.tracking}>
@@ -452,7 +519,7 @@ export function PerformanceScreen() {
               <span>{trackingState.kind === 'body' ? 'Body tracking' : trackingState.kind === 'loading' ? 'Loading body…' : trackingState.kind === 'camera' ? 'Camera motion' : 'Camera fallback'}</span>
               <span>{Math.round(energy * 100)}%</span>
             </small>
-            {showMovementZones ? <small className={styles.trackingLine} role="status"><span>{activeRegion === null
+            {!gridMode && showMovementZones ? <small className={styles.trackingLine} role="status"><span>{activeRegion === null
               ? 'Active zone: —'
               : `Active zone: ${MOVEMENT_ZONE_NAMES[activeRegion]}`}</span></small> : null}
             {trackingState.kind === 'fallback' ? (
@@ -460,7 +527,7 @@ export function PerformanceScreen() {
                 Body tracking unavailable: {trackingState.reason} Camera motion tracking is still active.
               </small>
             ) : null}
-            <small className={styles.trackingLine} role="status"><span>Sound: {settings.muted ? 'Muted' : soundActive ? 'Active' : 'Waiting'}</span></small>
+            <small className={styles.trackingLine} role="status"><span>Sound: {settings.muted ? 'Muted' : gridMode ? grid.sounding ? grid.activeCount ? 'Active' : 'Ready' : 'Off' : soundActive ? 'Active' : 'Waiting'}</span></small>
           </div>
           <div className={styles.controlGroupHeading} title="These controls affect the whole performance. The Inspector changes only the selected material.">
             <strong>Performance controls</strong><span aria-hidden="true">ⓘ</span>
@@ -469,11 +536,11 @@ export function PerformanceScreen() {
           <Slider label="Volume" description="Overall output loudness for this performance; it does not change a material's character." value={settings.volume} min={0} max={1} step={0.01} baseline={0.7} showValue format={(v) => `${Math.round(v * 100)}%`} onChange={(volume) => change({ volume })} />
           <Slider label="Sensitivity" description="How strongly the camera tracker detects motion before material controls are applied." value={settings.sensitivity} min={0.2} max={2} step={0.05} baseline={1} showValue onChange={(sensitivity) => change({ sensitivity })} />
           <Toggle label="Mute sound" checked={settings.muted} accent="water" onChange={(muted) => change({ muted })} />
-          <Toggle label="Record original camera separately" checked={settings.recordSource} accent="honey" onChange={(recordSource) => change({ recordSource })} description="Applies when the next recording starts." />
           <PersonalPresets
             settings={{
               visual: { materialId: settings.visualId, materialVersion: getVisualMaterial(settings.visualId)?.meta.version ?? 1, mapping: settings.visualMapping, properties: settings.visualProperties },
               sound: { materialId: settings.soundId, materialVersion: getSoundMaterial(settings.soundId)?.meta.version ?? 1, properties: settings.soundProperties },
+              ...(gridMode ? { soundGrid: { ...grid.settings } } : {}),
               sensitivity: settings.sensitivity,
               intensity: settings.intensity,
               volume: settings.volume,
@@ -487,7 +554,7 @@ export function PerformanceScreen() {
             <div>
               <span className={styles.eyebrow}>Live output</span>
               <strong>{getVisualMaterial(settings.visualId)?.meta.name ?? 'Visual'} response</strong>
-              <small>{getVisualMaterial(settings.visualId)?.meta.name} visual · {getSoundMaterial(settings.soundId)?.meta.name} sound</small>
+              <small>{getVisualMaterial(settings.visualId)?.meta.name} visual · {gridMode ? 'Sound Grid' : `${getSoundMaterial(settings.soundId)?.meta.name} sound`}</small>
             </div>
             <div className={styles.stageActions}>
               <button
@@ -500,12 +567,12 @@ export function PerformanceScreen() {
               >
                 Show visual controls
               </button>
-              <span className={styles.stageLive}><i aria-hidden="true" />{recording ? 'Recording' : 'Live'}</span>
+              <span className={styles.stageLive}><i aria-hidden="true" />{videoState === 'recording' ? 'Recording' : 'Live'}</span>
             </div>
           </div>
-          <div ref={stageRef} className={styles.canvasHost} />
+          <div ref={stageRef} className={styles.canvasHost}><div ref={setRecordingOverlay} className={styles.recordingOverlay} /></div>
           <div className={styles.stageLabel}>
-            {getVisualMaterial(settings.visualId)?.meta.name} · {getSoundMaterial(settings.soundId)?.meta.name}
+            {getVisualMaterial(settings.visualId)?.meta.name} · {gridMode ? 'Sound Grid' : getSoundMaterial(settings.soundId)?.meta.name}
           </div>
         </div>
         <aside
@@ -527,13 +594,13 @@ export function PerformanceScreen() {
               onChange={(bodyTrackingEnabled) => change({ bodyTrackingEnabled })}
               description="Off uses camera motion without the body model."
             />
-            <Toggle
+            {!gridMode ? <Toggle
               label="Show movement zones"
               checked={showMovementZones}
               accent="water"
               onChange={setShowMovementZones}
               description="Highlight the strongest moving third of the camera image. This is not a body outline."
-            />
+            /> : null}
           </div>
           <SegmentedControl
             label="Material properties"
@@ -542,6 +609,8 @@ export function PerformanceScreen() {
             value={inspectorTab}
             onChange={setInspectorTab}
           />
+          {!editingVisual ? <SegmentedControl label="Sound source" options={['Sound Grid', 'Material']} value={gridMode ? 0 : 1} onChange={chooseSoundMode} /> : null}
+          {!editingVisual && gridMode ? <SoundGridPanel grid={grid} disabled={!runtimeReady || busy} /> : <>
           <p className={styles.inspectorHint} title="The left sliders affect the whole performance. These sliders shape only the selected visual or sound material.">
             {diagnosticVisual ? 'Showing the motion field for diagnostics.' : editingVisual ? 'Shape the current visual. Move to see the effect.' : 'Shape the current sound. Move or test it to hear the effect.'}
           </p>
@@ -583,6 +652,7 @@ export function PerformanceScreen() {
             </Button>
             {soundPreview.error ? <small role="alert">{soundPreview.error}</small> : null}
           </div> : null}
+          </>}
         </aside>
       </div>
       <footer className={styles.controls}>
@@ -592,11 +662,9 @@ export function PerformanceScreen() {
         >
           Fullscreen
         </Button>
-        <Button onClick={() => void toggleRecording()} disabled={busy}>
-          {recording ? 'Stop Recording' : 'Start Recording'}
-        </Button>
-        <Button variant="primary" onClick={() => void stopPerformance()} disabled={busy}>
-          {busy ? 'Finalizing…' : 'Stop Performance'}
+        <Record overlayHost={recordingOverlay} capture={recordingInput} disabled={!runtimeReady || busy} performanceRecording={{ state: videoState, duration: recordingDuration, start: startVideoRecording, stop: stopVideoRecording }} />
+        <Button variant="primary" onClick={() => void stopPerformance()} disabled={busy || motionActive || videoState === 'finalizing'}>
+          {busy ? 'Finalizing…' : videoState === 'ready' || videoState === 'recording' ? 'Review & Save' : 'Stop Performance'}
         </Button>
       </footer>
     </section>

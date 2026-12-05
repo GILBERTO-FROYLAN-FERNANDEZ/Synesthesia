@@ -237,6 +237,26 @@ function readPerformance(value: unknown, fail: Fail): PerformanceMetadata {
       performance.mappingSettings.bodyTrackingEnabled = readBoolean(
         m, 'bodyTrackingEnabled', 'performance.mappingSettings', fail,
       );
+    if (m.liveSoundSource !== undefined)
+      performance.mappingSettings.liveSoundSource = readChoice(
+        m, 'liveSoundSource', 'performance.mappingSettings', fail, ['grid', 'material'] as const,
+      );
+    if (m.usedSoundGrid !== undefined)
+      performance.mappingSettings.usedSoundGrid = readBoolean(
+        m, 'usedSoundGrid', 'performance.mappingSettings', fail,
+      );
+    if (m.soundGrid !== undefined) {
+      const grid = readObject(m.soundGrid, 'performance.mappingSettings.soundGrid', fail);
+      performance.mappingSettings.soundGrid = {
+        size: readNumber(grid, 'size', 'performance.mappingSettings.soundGrid', fail, { integer: true, min: 0, max: 3 }),
+        mode: readChoice(grid, 'mode', 'performance.mappingSettings.soundGrid', fail, ['hold', 'strike', 'both'] as const),
+        voice: readChoice(grid, 'voice', 'performance.mappingSettings.soundGrid', fail, ['glass', 'reed', 'bell'] as const),
+        scale: readChoice(grid, 'scale', 'performance.mappingSettings.soundGrid', fail, ['pentatonic', 'major', 'minor', 'wholeTone'] as const),
+        root: readNumber(grid, 'root', 'performance.mappingSettings.soundGrid', fail, { integer: true, min: 0, max: 127 }),
+        volume: readNumber(grid, 'volume', 'performance.mappingSettings.soundGrid', fail, { min: 0, max: 1 }),
+        response: readNumber(grid, 'response', 'performance.mappingSettings.soundGrid', fail, { min: 0, max: 1 }),
+      };
+    }
   }
   performance.timestampedSettingChanges = readSettingChanges(o.timestampedSettingChanges, fail);
   return performance;
