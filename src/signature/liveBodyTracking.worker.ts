@@ -1,4 +1,5 @@
 import { computeFeatures } from './features';
+import { maskBodyFlow } from './bodyFlowMask';
 import { clamp, percentile } from '../lib/math';
 import { rgbaToGray } from './frameGeometry';
 import { applySoftThreshold } from './noiseFloor';
@@ -49,9 +50,7 @@ self.onmessage = async ({ data }: MessageEvent<LiveBodyTrackingFrameRequest>) =>
     const frame = new ImageData(data.rgba, data.width, data.height);
     const res = poseLandmarker.detectForVideo(frame, data.timestamp * 1000);
     const masks = createMasksFromLandmarks(res);
-    maskData(masks, data)
-
-    await computeSignatureFrame(data);
+    await computeSignatureFrame(data, masks);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     console.error('Worker exception:', error);
@@ -113,28 +112,7 @@ function createMasksFromLandmarks(res: PoseLandmarkerResult): Uint8Array<ArrayBu
  * @param masks - Array of segmentation masks
  * @param data - Live body tracking frame request
  */
-function maskData(masks: Uint8Array<ArrayBufferLike>[], data: LiveBodyTrackingFrameRequest) {
-  const THRESHOLD = 128; // Threshold value for masking
-  if (masks.length === 0) {
-    data.rgba.fill(0);
-    return;
-  }
-  for (const mask of masks) {
-    if (mask.length !== data.rgba.length / 4) {
-      throw new Error(`Mask size ${mask.length} does not match ${data.rgba.length / 4} RGBA pixels`);
-    }
-
-    for (let i = 0, p=0; i < data.rgba.length; i+=4, p++) {
-      if (mask[p] < THRESHOLD) {
-        data.rgba[i] = 0;
-        data.rgba[i+1] = 0;
-        data.rgba[i+2] = 0;
-        data.rgba[i+3] = 0;
-      }
-    }
-  }
-}
-async function computeSignatureFrame(data: LiveBodyTrackingFrameRequest): Promise<void> {
+async function computeSignatureFrame(data: LiveBodyTrackingFrameRequest, masks: readonly Uint8Array[]): Promise<void> {
   const { width, height, timestamp, rgba, opencvUrl, noiseFloor } = data;
 
   const gray = new Uint8Array(width * height);
@@ -161,6 +139,7 @@ async function computeSignatureFrame(data: LiveBodyTrackingFrameRequest): Promis
   }
 
   const fps = 1 / dt;
+  maskBodyFlow(flow, masks);
   const raw = poolFlow(flow, width, height, cols, rows, fps, new Float32Array(stride));
   if (frameCount === HISTORY_FRAMES) history.copyWithin(0, stride);
   else frameCount++;

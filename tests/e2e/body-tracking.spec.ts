@@ -20,9 +20,11 @@ test('live body tracking initializes with the local model', async ({ page }) => 
   expect(await page.locator('canvas[aria-label="Motion-driven generated visual"]').evaluate(
     (canvas) => (canvas as HTMLCanvasElement).getContext('webgl2')?.isContextLost(),
   )).toBe(false);
-  await page.getByRole('button', { name: 'Start Recording' }).click();
+  await page.getByRole('button', { name: 'Record', exact: true }).click();
+  await page.getByRole('button', { name: /Record Performance/ }).click();
+  await page.getByRole('button', { name: 'Start recording' }).click();
   await page.waitForTimeout(1_500);
-  await page.getByRole('button', { name: 'Stop Performance' }).click();
+  await page.getByRole('button', { name: 'Review & Save' }).click();
   await expect(page.getByText('Session Review', { exact: true })).toBeVisible();
   expect(messages.filter((message) => message.includes('Body tracking unavailable'))).toEqual([]);
 });

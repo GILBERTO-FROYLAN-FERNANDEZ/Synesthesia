@@ -26,6 +26,7 @@ test('collaborative camera connects body tracking and keeps manual mapping avail
   )).toBe(false);
   await expect(page.getByText('Live camera response')).toBeVisible();
 
+  await page.getByRole('radiogroup', { name: 'Collaborator controls' }).getByRole('radio', { name: 'Material Mapping' }).click();
   await page.getByRole('switch', { name: 'Manual test mode' }).check();
   const center = page.getByRole('group', { name: '3 by 3 sound mapping grid' }).getByRole('button', { name: '5 Pulse' });
   await expect(center).toHaveAttribute('aria-pressed', 'true');
@@ -72,6 +73,7 @@ test('live movement activates its mapped sound region independently of selection
   });
   await page.goto('./#/collaborative');
   await page.getByRole('button', { name: 'Enable Camera' }).click();
+  await page.getByRole('radiogroup', { name: 'Collaborator controls' }).getByRole('radio', { name: 'Material Mapping' }).click();
   const grid = page.getByRole('group', { name: '3 by 3 sound mapping grid' });
   const topLeft = grid.getByRole('button', { name: '1 Water' });
   const center = grid.getByRole('button', { name: '5 Pulse' });
@@ -79,4 +81,28 @@ test('live movement activates its mapped sound region independently of selection
   await expect(center).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Top left · Water')).toBeVisible();
   await expect(page.getByLabel('Live movement response in Top left')).toBeVisible();
+});
+
+test('collaborative Sound Grid plays while material mapping remains available', async ({ page }) => {
+  test.setTimeout(75_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('./#/collaborative');
+  const controls = page.getByRole('radiogroup', { name: 'Collaborator controls' });
+  await expect(controls.getByRole('radio', { name: 'Sound Grid' })).toBeChecked();
+  await page.getByRole('button', { name: 'Enable Camera' }).click();
+  await expect(page.getByText('Body tracking live')).toBeVisible({ timeout: 25_000 });
+  await page.getByRole('button', { name: 'Enable sound' }).click();
+  await expect(page.getByText('Sound enabled · move to play')).toBeVisible();
+  await page.getByRole('radiogroup', { name: 'Grid size' }).getByRole('radio', { name: '4 × 4' }).click();
+  await expect(page.locator('[data-zone]')).toHaveCount(16);
+  await controls.getByRole('radio', { name: 'Material Mapping' }).click();
+  await expect(page.getByRole('group', { name: '3 by 3 sound mapping grid' })).toBeVisible();
+  await page.getByRole('switch', { name: 'Manual test mode' }).check();
+  await page.getByRole('button', { name: 'Activate selected region' }).click();
+  await expect(page.getByLabel('Manual response in Center')).toBeVisible();
+  await controls.getByRole('radio', { name: 'Sound Grid' }).click();
+  await page.getByRole('button', { name: 'Enable sound' }).click();
+  await expect(page.getByText('Sound enabled · move to play')).toBeVisible();
+  expect(errors).toEqual([]);
 });
