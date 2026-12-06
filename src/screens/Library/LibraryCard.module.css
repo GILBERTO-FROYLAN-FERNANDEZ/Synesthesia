@@ -109,3 +109,38 @@
 .menu {
   margin-left: auto;
 }
+
+.card {
+  background: var(--color-basin);
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--color-silt) 35%, transparent);
+}
+.thumb {
+  border-radius: 0;
+}
+.body {
+  padding: 18px 20px 8px;
+}
+.name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+}
+.kind {
+  margin: 0 0 10px;
+  color: var(--color-water);
+  font-size: 13px;
+}
+.actions,
+.ways {
+  padding: 0 18px 14px;
+  margin-top: auto;
+}
+.ways .actions {
+  padding: 0;
+  margin-top: 4px;
+}
+.detail {
+  overflow-wrap: anywhere;
+}

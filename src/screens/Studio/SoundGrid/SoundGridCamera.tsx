@@ -11,6 +11,8 @@ export interface SoundGridCameraProps {
   /** Show the camera as a mirror, like the screen's preview and the tracker. Default true. */
   mirror?: boolean;
   className?: string;
+  /** Reuse the visible source video beneath this overlay. */
+  overlayOnly?: boolean;
 }
 
 interface Shape {
@@ -39,6 +41,7 @@ export function SoundGridCamera({
   showCamera = true,
   mirror = true,
   className,
+  overlayOnly = false,
 }: SoundGridCameraProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const cellsRef = useRef<(HTMLDivElement | null)[]>([]);
@@ -50,7 +53,7 @@ export function SoundGridCamera({
   useEffect(() => {
     const preview = source.current;
     const own = videoRef.current;
-    if (!preview || !own || !showCamera) return;
+    if (!preview || !own || !showCamera || overlayOnly) return;
     const attach = () => {
       if (preview.videoWidth && preview.videoHeight)
         setAspect(preview.videoWidth / preview.videoHeight);
@@ -67,7 +70,7 @@ export function SoundGridCamera({
       preview.removeEventListener('playing', attach);
       own.srcObject = null;
     };
-  }, [source, showCamera]);
+  }, [source, showCamera, overlayOnly]);
 
   useEffect(() => {
     let frame = 0;
@@ -108,8 +111,8 @@ export function SoundGridCamera({
 
   return (
     <div className={[styles.camera, className].filter(Boolean).join(' ')}>
-      <div className={styles.frame} style={{ aspectRatio: String(aspect) }}>
-        {showCamera ? (
+      <div className={styles.frame} style={{ aspectRatio: String(aspect), background: overlayOnly && showCamera ? 'transparent' : undefined }}>
+        {showCamera && !overlayOnly ? (
           <video
             ref={videoRef}
             className={`${styles.video} ${mirror ? styles.mirrored : ''}`}
@@ -121,7 +124,7 @@ export function SoundGridCamera({
         <div
           className={styles.zones}
           role="img"
-          aria-label={`Sound grid, ${shape.cols} by ${shape.rows} zones`}
+          aria-label={`Movement Notes grid, ${shape.cols} by ${shape.rows} zones`}
           style={{
             gridTemplateColumns: `repeat(${shape.cols}, 1fr)`,
             gridTemplateRows: `repeat(${shape.rows}, 1fr)`,

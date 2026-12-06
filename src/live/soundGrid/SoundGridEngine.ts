@@ -11,8 +11,8 @@
  * movement to sound, plus the tracker's own delay). Nothing here is part of a composition or
  * a render, so the determinism rules don't apply; it lives outside the deterministic folders.
  *
- * Sound starts only after `start()`, which must be called from a user gesture (Chrome's
- * autoplay policy). Before that, `update` still measures the zones, so the grid overlay can
+ * Sound starts only after `start()`, following a user gesture such as Start Performance or
+ * Enable sound (Chrome's autoplay policy). Before that, `update` still measures the zones, so the grid overlay can
  * show movement silently.
  */
 import { cachedImpulseResponse } from '../../materials/sound/shared/impulse';
@@ -140,6 +140,14 @@ export class SoundGridEngine {
   private watchdog: ReturnType<typeof setInterval> | null = null;
   /** Bumped by close(), so an AudioContext still opening when closed is thrown away. */
   private generation = 0;
+  private request = 0;
+  private output: { context: AudioContext; destination: AudioNode } | null = null;
+
+  /** Route into the live workspace's master/recording bus without owning its context. */
+  bindOutput(context: AudioContext, destination: AudioNode): void {
+    this.dispose();
+    this.output = { context, destination };
+  }
 
   constructor(settings: Partial<SoundGridSettings> = {}) {
     this.settings = { ...DEFAULT_SOUND_GRID, ...settings };
@@ -191,6 +199,7 @@ export class SoundGridEngine {
   /** Start sound. Call from a click or key press. */
   async start(): Promise<void> {
     const generation = this.generation;
+    const request = ++this.request;
     this.starting ??= this.open(generation);
     try {
       await this.starting;
@@ -201,6 +210,7 @@ export class SoundGridEngine {
     const audio = this.audio;
     if (!audio || generation !== this.generation) return;
     if (audio.ctx.state !== 'running') await audio.ctx.resume();
+    if (request !== this.request || generation !== this.generation) return;
     audio.chain.setMuted(false, audio.ctx.currentTime);
     this.sounding = true;
     this.emit();
@@ -208,6 +218,7 @@ export class SoundGridEngine {
 
   /** Fade out and suspend the audio (keeps measuring zones for the overlay). */
   async stop(): Promise<void> {
+    this.request++;
     this.sounding = false;
     this.emit();
     const audio = this.audio;
@@ -215,7 +226,7 @@ export class SoundGridEngine {
     audio.chain.setMuted(true, audio.ctx.currentTime);
     this.silenceHolds(audio);
     await new Promise((resolve) => setTimeout(resolve, 60));
-    if (!this.sounding && audio.ctx.state === 'running') await audio.ctx.suspend();
+    if (!this.output && !this.sounding && audio.ctx.state === 'running') await audio.ctx.suspend();
   }
 
   /**
@@ -224,6 +235,7 @@ export class SoundGridEngine {
    * preview. Pass `mirror: true` only for a field measured from the un-mirrored image.
    */
   update(frame: Pick<SignatureFrame, 'cols' | 'rows' | 'field'>, mirror = false): void {
+    this.previousPoints = null;
     this.motion = measureZones(frame, this.layout, mirror, this.motion);
     this.play();
   }
@@ -234,7 +246,7 @@ export class SoundGridEngine {
    * `POSE_PLAYING_POINTS.map((i) => res.landmarks[0][i])` from MediaPipe PoseLandmarker.
    * `aspect` is the camera's width / height.
    */
-  updatePoints(points: readonly TrackedPoint[], aspect: number, mirror = true): void {
+  updatePoints(points: readonly TrackedPoint[], aspect: number, mirror = true, strength = 1): void {
     const dt = Number.isFinite(this.lastUpdate) ? nowSec() - this.lastUpdate : 0;
     this.motion = measurePointZones(
       points,
@@ -245,6 +257,11 @@ export class SoundGridEngine {
       mirror,
       this.motion,
     );
+    for (let zone = 0; zone < this.motion.level.length; zone++) {
+      this.motion.level[zone] *= strength;
+      this.motion.flowX[zone] *= strength;
+      this.motion.flowY[zone] *= strength;
+    }
     this.previousPoints = points.map((p) => ({ ...p }));
     this.play();
   }
@@ -255,6 +272,7 @@ export class SoundGridEngine {
    */
   dispose(): void {
     this.generation++;
+    this.request++;
     if (this.watchdog !== null) clearInterval(this.watchdog);
     this.watchdog = null;
     this.starting = null;
@@ -262,10 +280,17 @@ export class SoundGridEngine {
     this.activity.reset();
     const audio = this.audio;
     this.audio = null;
+    const owned = !this.output;
+    this.output = null;
+    this.lastUpdate = Number.NEGATIVE_INFINITY;
+    this.previousPoints = null;
     if (audio) {
       for (const hold of audio.holds) hold.dispose();
       audio.chain.dispose();
-      void audio.ctx.close().catch(() => undefined);
+      audio.bus.disconnect();
+      audio.reverbSend.disconnect();
+      audio.convolver.disconnect();
+      if (owned) void audio.ctx.close().catch(() => undefined);
     }
   }
 
@@ -338,8 +363,9 @@ export class SoundGridEngine {
   }
 
   private async open(generation: number): Promise<void> {
-    const ctx = new AudioContext({ latencyHint: 'interactive' });
-    const chain = createMasterChain(ctx, ctx.destination, { gain: this.settings.volume });
+    const output = this.output;
+    const ctx = output?.context ?? new AudioContext({ latencyHint: 'interactive' });
+    const chain = createMasterChain(ctx, output?.destination ?? ctx.destination, { gain: this.settings.volume });
     chain.setMuted(true, ctx.currentTime, 0);
     const bus = ctx.createGain();
     const reverbSend = ctx.createGain();
@@ -360,7 +386,7 @@ export class SoundGridEngine {
     const audio: Audio = { ctx, chain, bus, reverbSend, convolver, holds: [] };
     if (generation !== this.generation) {
       chain.dispose();
-      await ctx.close();
+      if (!output) await ctx.close();
       return;
     }
     this.audio = audio;

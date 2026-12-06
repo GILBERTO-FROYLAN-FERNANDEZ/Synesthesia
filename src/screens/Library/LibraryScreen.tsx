@@ -14,13 +14,15 @@ import { useLibraryStore } from '../../state/libraryStore';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { FileButton } from '../../ui/FileButton';
-import { GuideLink } from '../../ui/GuideLink';
 import { Notice, type NoticeTone } from '../../ui/Notice';
+import { PRESETS_CHANGED } from '../../ui/PersonalPresets';
 import { AlbumsSection } from './AlbumsSection';
 import { countOf, formatChanged, formatDuration } from './format';
 import { HowItWorks } from './HowItWorks';
 import { compositionName, describeImport, signatureName } from './importSummary';
 import { LibraryCard } from './LibraryCard';
+import { ActionMenu } from '../../ui/ActionMenu';
+import { MyPresetsSection } from './MyPresetsSection';
 import styles from './LibraryScreen.module.css';
 
 /** Library files are JSON (`.sig.json`, `.spcomp.json`); the OS picker filters by last extension. */
@@ -50,6 +52,9 @@ function openSignature(id: string) {
 }
 function openComposition(id: string) {
   navigate(`/studio/${encodeURIComponent(id)}`);
+}
+function openRecording(id: string) {
+  navigate(`/performance/asset/${encodeURIComponent(id)}`);
 }
 function startComposition(signatureId: string) {
   navigate(`/studio/new/${encodeURIComponent(signatureId)}`);
@@ -100,6 +105,26 @@ export function LibraryScreen() {
   );
   const albumTracks = compositions.length - looseCompositions.length;
   const refreshAlbums = useAlbumStore((s) => s.refresh);
+
+  const [tab, setTab] = useState<'projects' | 'presets'>('projects');
+  const [filter, setFilter] = useState('All');
+  const [query, setQuery] = useState('');
+  const [guidanceOpen, setGuidanceOpen] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const restoreInput = useRef<HTMLInputElement>(null);
+  const matches = (text: string) =>
+    text.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+  const visibleSignatures = signatures.filter((s) => matches(signatureName(s.name)));
+  const visibleCompositions = looseCompositions.filter(({ composition: c }) =>
+    matches(compositionName(c.name) + ' ' + signatureName(c.signature.name)),
+  );
+  const visibleAlbums = albums.filter(({ album }) =>
+    matches((album.title || 'Untitled album') + ' ' + signatureName(album.signature.name)),
+  );
+  const resultCount =
+    (filter === 'All' || filter === 'Motion Clips' ? visibleSignatures.length : 0) +
+    (filter === 'All' || filter === 'Compositions' ? visibleCompositions.length : 0) +
+    (filter === 'All' || filter === 'Albums' ? visibleAlbums.length : 0);
 
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -221,7 +246,10 @@ export function LibraryScreen() {
     if (pending.kind === 'restore') {
       const summary = await run('Restoring…', () => store().restore(pending.file));
       setPending(null);
-      if (summary) notify('success', describeRestore(summary));
+      if (summary) {
+        window.dispatchEvent(new Event(PRESETS_CHANGED));
+        notify('success', describeRestore(summary));
+      }
       return;
     }
     if (pending.kind === 'delete-signature') {
@@ -268,7 +296,8 @@ export function LibraryScreen() {
   const hideGuidance = async () => {
     try {
       await store().setShowGuidance(false);
-      notify('info', '“How it works” is hidden. You can bring it back in Settings.');
+      setGuidanceOpen(false);
+      notify('info', 'Getting started is hidden. Reopen it in Library actions.');
     } catch (err) {
       console.error(errorDetail(err));
       notify('error', userMessage(err));
@@ -294,48 +323,80 @@ export function LibraryScreen() {
   return (
     <section className={styles.page} aria-labelledby="library-title">
       <header className={styles.header}>
-        <div className={styles.titleRow}>
+        <div>
           <h1 id="library-title" ref={titleRef} tabIndex={-1} className={styles.title}>
             Library
           </h1>
-          <GuideLink section="library" />
+          <p className={styles.subtitle}>Your creative workspace.</p>
         </div>
         <div className={styles.headerActions}>
-          {busy ? (
+          {busy && (
             <span className={styles.busy} role="status">
               {busy}
             </span>
-          ) : null}
-          {ready && !isEmpty ? (
-            <Button variant="primary" onClick={newFromClip} disabled={locked}>
-              New from clip
-            </Button>
-          ) : null}
-          <FileButton accept={IMPORT_ACCEPT} multiple onFiles={importFiles} disabled={locked}>
-            Import file
-          </FileButton>
-          {ready && !isEmpty ? (
-            <Button onClick={() => void backUp()} disabled={locked}>
-              Back up everything
-            </Button>
-          ) : null}
-          <FileButton
-            accept={BACKUP_ACCEPT}
-            onFiles={([file]) => {
-              if (file) setPending({ kind: 'restore', file });
-            }}
+          )}
+          <Button
+            variant="primary"
+            className={styles.newProject}
+            onClick={newFromClip}
             disabled={locked}
           >
-            Restore from backup
-          </FileButton>
+            + New Project
+          </Button>
+          <ActionMenu
+            label="Library actions"
+            items={[
+              {
+                label: 'Import file',
+                onSelect: () => fileInput.current?.click(),
+                disabled: locked,
+              },
+              { label: 'Back up everything', onSelect: () => void backUp(), disabled: locked },
+              {
+                label: 'Restore from backup',
+                onSelect: () => restoreInput.current?.click(),
+                disabled: locked,
+              },
+              {
+                label: guidanceOpen ? 'Close getting started' : 'Getting started',
+                onSelect: () => setGuidanceOpen(!guidanceOpen),
+              },
+              { label: 'Guide', onSelect: () => navigate('/guide/library') },
+            ]}
+          />
+          <input
+            ref={fileInput}
+            type="file"
+            accept={IMPORT_ACCEPT}
+            multiple
+            hidden
+            onChange={(e) => {
+              void importFiles(Array.from(e.target.files ?? []));
+              e.target.value = '';
+            }}
+          />
+          <input
+            ref={restoreInput}
+            type="file"
+            accept={BACKUP_ACCEPT}
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) setPending({ kind: 'restore', file });
+              e.target.value = '';
+            }}
+          />
         </div>
       </header>
 
       {ready && !isEmpty && persistence === 'denied' ? (
-        <p className={styles.storageHint}>
-          This browser may clear its storage if the computer runs low on space. Back up now and
-          then.
-        </p>
+        <details className={styles.storageHint}>
+          <summary>Saved in this browser · Back up regularly</summary>
+          <p>
+            This browser may clear its storage if the computer runs low on space. Use Back up
+            everything in Library actions to keep a copy.
+          </p>
+        </details>
       ) : null}
 
       <div className={styles.notices} role="status" aria-live="polite">
@@ -373,7 +434,54 @@ export function LibraryScreen() {
         </Notice>
       ) : null}
 
-      {ready && showGuidance ? (
+      <div className={styles.tabs} aria-label="Library sections">
+        <button
+          type="button"
+          aria-pressed={tab === 'projects'}
+          onClick={() => {
+            setTab('projects');
+            setQuery('');
+          }}
+        >
+          My Projects
+        </button>
+        <button
+          type="button"
+          aria-pressed={tab === 'presets'}
+          onClick={() => {
+            setTab('presets');
+            setQuery('');
+          }}
+        >
+          Presets
+        </button>
+      </div>
+      <input
+        type="search"
+        className={styles.search}
+        aria-label={tab === 'projects' ? 'Search projects' : 'Search presets'}
+        placeholder={tab === 'projects' ? 'Search projects…' : 'Search presets…'}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {tab === 'presets' ? (
+        <MyPresetsSection query={query} />
+      ) : (
+        <div className={styles.filters} aria-label="Project type">
+          {['All', 'Compositions', 'Motion Clips', 'Albums'].map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+            >
+              {value}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {ready && tab === 'projects' && (guidanceOpen || (isEmpty && showGuidance)) ? (
         <HowItWorks
           facts={{
             signatures: signatures.length,
@@ -399,10 +507,15 @@ export function LibraryScreen() {
         />
       ) : null}
 
-      {isEmpty && !showGuidance ? (
+      {tab === 'projects' && isEmpty && !showGuidance ? (
         <div className={styles.empty}>
           <p className={styles.lead}>Bring in a clip to make your first signature.</p>
-          <Button variant="primary" onClick={newFromClip} disabled={busy !== null}>
+          <Button
+            variant="primary"
+            className={styles.newProject}
+            onClick={newFromClip}
+            disabled={busy !== null}
+          >
             New from clip
           </Button>
           <p className={styles.hint}>
@@ -412,152 +525,196 @@ export function LibraryScreen() {
         </div>
       ) : null}
 
-      {ready && !isEmpty ? (
-        <>
-          <section className={styles.section} aria-labelledby="signatures-heading">
-            <div className={styles.sectionHead}>
-              <h2 id="signatures-heading" ref={signaturesHeading} tabIndex={-1}>
-                Signatures
-              </h2>
-              <span className={styles.count}>{signatures.length}</span>
-            </div>
-            {signatures.length === 0 ? (
-              <p className={styles.sectionEmpty}>No signatures yet. Bring in a clip to make one.</p>
-            ) : (
-              <ul className={styles.grid} aria-labelledby="signatures-heading">
-                {signatures.map((meta) => {
-                  const name = signatureName(meta.name);
-                  const uses = usage[meta.id] ?? 0;
-                  return (
-                    <LibraryCard
-                      key={meta.id}
-                      name={name}
-                      thumbnail={meta.thumbnail || undefined}
-                      details={[
-                        uses > 0
-                          ? `${formatDuration(meta.durationSec)} · used in ${countOf(uses, 'composition', 'compositions')}`
-                          : `${formatDuration(meta.durationSec)} of movement`,
-                        `Changed ${formatChanged(meta.updatedAt)}`,
-                      ]}
-                      renaming={renaming?.kind === 'signature' && renaming.id === meta.id}
-                      onOpen={() => openSignature(meta.id)}
-                      onRename={(next) => renameItem('signature', meta.id, next)}
-                      onRenameEnd={() => setRenaming(null)}
-                      busy={busy !== null}
-                      actions={[
-                        {
-                          label: 'Start a composition',
-                          accessibleLabel: `Start a composition from ${name}`,
-                          onSelect: () => startComposition(meta.id),
-                        },
-                        {
-                          label: 'New album',
-                          accessibleLabel: `New album from ${name}`,
-                          onSelect: () => newAlbum(meta.id),
-                        },
-                      ]}
-                      menu={[
-                        {
-                          label: 'Rename',
-                          onSelect: () => setRenaming({ kind: 'signature', id: meta.id }),
-                        },
-                        {
-                          label: 'Duplicate',
-                          onSelect: () => void duplicateItem('signature', meta.id),
-                        },
-                        {
-                          label: 'Export file',
-                          onSelect: () => void exportItem('signature', meta.id),
-                        },
-                        {
-                          label: 'Delete',
-                          tone: 'danger',
-                          onSelect: () => askDeleteSignature(meta),
-                        },
-                      ]}
-                    />
-                  );
-                })}
-              </ul>
-            )}
-          </section>
+      {tab === 'projects' && ready && !isEmpty && resultCount === 0 && (
+        <p className={styles.sectionEmpty} role="status">
+          No projects found. Try another search or category.
+        </p>
+      )}
 
-          <AlbumsSection notify={notify} run={run} busy={busy !== null} />
-
-          <section className={styles.section} aria-labelledby="compositions-heading">
-            <div className={styles.sectionHead}>
-              <h2 id="compositions-heading" ref={compositionsHeading} tabIndex={-1}>
-                Compositions
-              </h2>
-              <span className={styles.count}>{looseCompositions.length}</span>
-            </div>
-            {albumTracks > 0 ? (
-              <p className={styles.sectionEmpty}>
-                {countOf(albumTracks, 'album track is', 'album tracks are')} listed in
-                {albumTracks === 1 ? ' its album' : ' their albums'}, above.
-              </p>
-            ) : null}
-            {looseCompositions.length === 0 ? (
-              albumTracks > 0 ? null : (
+      {tab === 'projects' && ready && !isEmpty ? (
+        <div className={styles.projectGrid}>
+          {(filter === 'All' || filter === 'Compositions') && visibleCompositions.length > 0 && (
+            <section className={styles.section} aria-labelledby="compositions-heading">
+              <div className={styles.sectionHead}>
+                <h2 id="compositions-heading" ref={compositionsHeading} tabIndex={-1}>
+                  Compositions
+                </h2>
+                <span className={styles.count}>{looseCompositions.length}</span>
+              </div>
+              {albumTracks > 0 ? (
                 <p className={styles.sectionEmpty}>
-                  No compositions yet. Choose Start a composition on a signature to make one.
+                  {countOf(albumTracks, 'album track is', 'album tracks are')} listed in
+                  {albumTracks === 1 ? ' its album' : ' their albums'}, above.
                 </p>
-              )
-            ) : (
-              <ul className={styles.grid} aria-labelledby="compositions-heading">
-                {looseCompositions.map(({ composition: c, signatureAvailable }) => {
-                  const name = compositionName(c.name);
-                  const status =
-                    c.status === 'kept'
-                      ? ' · kept'
-                      : c.status === 'set-aside'
-                        ? ' · set aside'
-                        : '';
-                  return (
-                    <LibraryCard
-                      key={c.id}
-                      name={name}
-                      thumbnail={c.thumbnail}
-                      details={[
-                        `From “${signatureName(c.signature.name)}”${status}`,
-                        `Changed ${formatChanged(c.updatedAt)}`,
-                      ]}
-                      warning={
-                        signatureAvailable
-                          ? undefined
-                          : `Needs its signature, “${signatureName(c.signature.name)}”. Import that file to play it.`
-                      }
-                      renaming={renaming?.kind === 'composition' && renaming.id === c.id}
-                      onOpen={() => openComposition(c.id)}
-                      onRename={(next) => renameItem('composition', c.id, next)}
-                      onRenameEnd={() => setRenaming(null)}
-                      menu={[
-                        {
-                          label: 'Rename',
-                          onSelect: () => setRenaming({ kind: 'composition', id: c.id }),
-                        },
-                        {
-                          label: 'Duplicate',
-                          onSelect: () => void duplicateItem('composition', c.id),
-                        },
-                        {
-                          label: 'Export file',
-                          onSelect: () => void exportItem('composition', c.id),
-                        },
-                        {
-                          label: 'Delete',
-                          tone: 'danger',
-                          onSelect: () =>
-                            setPending({ kind: 'delete-composition', composition: c }),
-                        },
-                      ]}
-                    />
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-        </>
+              ) : null}
+              {looseCompositions.length === 0 ? (
+                albumTracks > 0 ? null : (
+                  <p className={styles.sectionEmpty}>
+                    No compositions yet. Choose Start a composition on a signature to make one.
+                  </p>
+                )
+              ) : (
+                <ul className={styles.grid} aria-labelledby="compositions-heading">
+                  {visibleCompositions.map(({ composition: c, signatureAvailable }) => {
+                    const name = compositionName(c.name);
+                    const status =
+                      c.status === 'kept'
+                        ? ' · kept'
+                        : c.status === 'set-aside'
+                          ? ' · set aside'
+                          : '';
+                    const origin =
+                      c.performance.origin === 'performance'
+                        ? 'Live Performance'
+                        : c.performance.origin === 'collaborative'
+                          ? 'Collaborative Performance'
+                          : 'Studio Composition';
+                    const recorded =
+                      c.performance.origin === 'performance' && c.performance.duration !== undefined
+                        ? `${formatDuration(c.performance.duration)} · ${origin}`
+                        : origin;
+                    return (
+                      <LibraryCard
+                        key={c.id}
+                        name={name}
+                        kind="Composition"
+                        thumbnail={c.thumbnail}
+                        details={[
+                          `${recorded}${status}`,
+                          `From “${signatureName(c.signature.name)}”`,
+                          `Changed ${formatChanged(c.updatedAt)}`,
+                        ]}
+                        warning={
+                          signatureAvailable
+                            ? undefined
+                            : `Needs its signature, “${signatureName(c.signature.name)}”. Import that file to play it.`
+                        }
+                        renaming={renaming?.kind === 'composition' && renaming.id === c.id}
+                        onOpen={() => openComposition(c.id)}
+                        onRename={(next) => renameItem('composition', c.id, next)}
+                        onRenameEnd={() => setRenaming(null)}
+                        menu={[
+                          ...(c.performance.generatedVideoAssetId
+                            ? [
+                                {
+                                  label: 'Play generated recording',
+                                  onSelect: () =>
+                                    openRecording(c.performance.generatedVideoAssetId as string),
+                                },
+                              ]
+                            : []),
+                          ...(c.performance.sourceVideoAssetId
+                            ? [
+                                {
+                                  label: 'View original camera recording',
+                                  onSelect: () =>
+                                    openRecording(c.performance.sourceVideoAssetId as string),
+                                },
+                              ]
+                            : []),
+                          {
+                            label: 'Rename',
+                            onSelect: () => setRenaming({ kind: 'composition', id: c.id }),
+                          },
+                          {
+                            label: 'Duplicate',
+                            onSelect: () => void duplicateItem('composition', c.id),
+                          },
+                          {
+                            label: 'Export file',
+                            onSelect: () => void exportItem('composition', c.id),
+                          },
+                          {
+                            label: 'Delete',
+                            tone: 'danger',
+                            onSelect: () =>
+                              setPending({ kind: 'delete-composition', composition: c }),
+                          },
+                        ]}
+                      />
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
+          {(filter === 'All' || filter === 'Motion Clips') && visibleSignatures.length > 0 && (
+            <section className={styles.section} aria-labelledby="signatures-heading">
+              <div className={styles.sectionHead}>
+                <h2 id="signatures-heading" ref={signaturesHeading} tabIndex={-1}>
+                  Motion Clips
+                </h2>
+                <span className={styles.count}>{signatures.length}</span>
+              </div>
+              {signatures.length === 0 ? (
+                <p className={styles.sectionEmpty}>
+                  No signatures yet. Bring in a clip to make one.
+                </p>
+              ) : (
+                <ul className={styles.grid} aria-labelledby="signatures-heading">
+                  {visibleSignatures.map((meta) => {
+                    const name = signatureName(meta.name);
+                    const uses = usage[meta.id] ?? 0;
+                    return (
+                      <LibraryCard
+                        key={meta.id}
+                        name={name}
+                        kind="Motion Signature"
+                        thumbnail={meta.thumbnail || undefined}
+                        details={[
+                          uses > 0
+                            ? `${formatDuration(meta.durationSec)} · used in ${countOf(uses, 'composition', 'compositions')}`
+                            : `${formatDuration(meta.durationSec)} of movement`,
+                          `Changed ${formatChanged(meta.updatedAt)}`,
+                        ]}
+                        renaming={renaming?.kind === 'signature' && renaming.id === meta.id}
+                        onOpen={() => openSignature(meta.id)}
+                        onRename={(next) => renameItem('signature', meta.id, next)}
+                        onRenameEnd={() => setRenaming(null)}
+                        busy={busy !== null}
+                        actions={[
+                          {
+                            label: 'Start a composition',
+                            accessibleLabel: `Start a composition from ${name}`,
+                            onSelect: () => startComposition(meta.id),
+                          },
+                          {
+                            label: 'New album',
+                            accessibleLabel: `New album from ${name}`,
+                            onSelect: () => newAlbum(meta.id),
+                          },
+                        ]}
+                        menu={[
+                          {
+                            label: 'Rename',
+                            onSelect: () => setRenaming({ kind: 'signature', id: meta.id }),
+                          },
+                          {
+                            label: 'Duplicate',
+                            onSelect: () => void duplicateItem('signature', meta.id),
+                          },
+                          {
+                            label: 'Export file',
+                            onSelect: () => void exportItem('signature', meta.id),
+                          },
+                          {
+                            label: 'Delete',
+                            tone: 'danger',
+                            onSelect: () => askDeleteSignature(meta),
+                          },
+                        ]}
+                      />
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {(filter === 'All' || filter === 'Albums') && (
+            <AlbumsSection query={query} notify={notify} run={run} busy={busy !== null} />
+          )}
+        </div>
       ) : null}
 
       <ConfirmDialog

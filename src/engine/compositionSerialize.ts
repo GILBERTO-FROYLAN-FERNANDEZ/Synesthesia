@@ -34,6 +34,8 @@ import {
   type ChanceRecord,
   type Composition,
   type MaterialSettings,
+  type PerformanceMetadata,
+  type TimestampedSettingChange,
 } from './composition';
 
 export { FileFormatError } from '../signature/serialize';
@@ -53,7 +55,13 @@ export const COMPOSITION_MESSAGES = {
  * from. To change the format: bump COMPOSITION_VERSION (and the `version` type) in
  * composition.ts, register `n: (raw) => …`, and add a test that loads a real old file.
  */
-export const COMPOSITION_MIGRATIONS: Readonly<Record<number, Migration>> = {};
+export const COMPOSITION_MIGRATIONS: Readonly<Record<number, Migration>> = {
+  1: (raw) => ({
+    ...raw,
+    version: 2,
+    performance: { origin: 'studio', sourceType: 'recordedClip' },
+  }),
+};
 
 /** Upgrade a raw parsed object to the current composition version (unvalidated). */
 export function migrateComposition(raw: unknown): JsonObject {
@@ -123,6 +131,210 @@ function readChance(value: unknown, fail: Fail): ChanceRecord | null {
   return chance;
 }
 
+function readClipWindows(
+  value: unknown,
+  fail: Fail,
+): NonNullable<Composition['timeline']['clips']> {
+  const clips = readObject(value, 'timeline.clips', fail);
+  const readWindow = (key: 'movement' | 'visual' | 'sound') => {
+    const path = `timeline.clips.${key}`;
+    const window = readObject(clips[key], path, fail);
+    const startSec = readNumber(window, 'startSec', path, fail, { min: 0, max: 86_400 });
+    const endSec = readNumber(window, 'endSec', path, fail, { min: 0, max: 86_400 });
+    if (endSec <= startSec) return fail(path, 'end must follow start');
+    return {
+      startSec,
+      endSec,
+      ...(key === 'movement'
+        ? {
+            sourceStartSec: readNumber(window, 'sourceStartSec', path, fail, {
+              min: 0,
+              max: 86_400,
+            }),
+          }
+        : {}),
+    };
+  };
+  return {
+    movement: readWindow('movement') as NonNullable<Composition['timeline']['clips']>['movement'],
+    visual: readWindow('visual'),
+    sound: readWindow('sound'),
+  };
+}
+
+function readSettingChanges(value: unknown, fail: Fail): TimestampedSettingChange[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value))
+    return fail('performance.timestampedSettingChanges', 'expected a list');
+  return value.map((item, index) => {
+    const path = `performance.timestampedSettingChanges[${index}]`;
+    const o = readObject(item, path, fail);
+    const change: TimestampedSettingChange = {
+      atSec: readNumber(o, 'atSec', path, fail, { min: 0, max: 86_400 }),
+      visualMaterialId: readString(o, 'visualMaterialId', path, fail, {
+        nonEmpty: true,
+        maxLength: 100,
+      }),
+      soundMaterialId: readString(o, 'soundMaterialId', path, fail, {
+        nonEmpty: true,
+        maxLength: 100,
+      }),
+      intensity: readNumber(o, 'intensity', path, fail, { min: 0, max: 3 }),
+      volume: readNumber(o, 'volume', path, fail, { min: 0, max: 1 }),
+      muted: readBoolean(o, 'muted', path, fail),
+      sensitivity: readNumber(o, 'sensitivity', path, fail, { min: 0, max: 2 }),
+    };
+    if (o.visualProperties !== undefined)
+      change.visualProperties = readProperties(
+        o.visualProperties,
+        `${path}.visualProperties`,
+        fail,
+      );
+    if (o.visualMapping !== undefined)
+      change.visualMapping = readChoice(o, 'visualMapping', path, fail, VISUAL_MAPPINGS);
+    if (o.soundProperties !== undefined)
+      change.soundProperties = readProperties(o.soundProperties, `${path}.soundProperties`, fail);
+    if (o.bodyTrackingEnabled !== undefined)
+      change.bodyTrackingEnabled = readBoolean(o, 'bodyTrackingEnabled', path, fail);
+    return change;
+  });
+}
+
+function readPerformance(value: unknown, fail: Fail): PerformanceMetadata {
+  const o = readObject(value, 'performance', fail);
+  const performance: PerformanceMetadata = {
+    origin: readChoice(o, 'origin', 'performance', fail, [
+      'studio',
+      'performance',
+      'collaborative',
+    ] as const),
+    sourceType: readChoice(o, 'sourceType', 'performance', fail, [
+      'recordedClip',
+      'liveCamera',
+    ] as const),
+  };
+  if (o.sessionId !== undefined)
+    performance.sessionId = readString(o, 'sessionId', 'performance', fail, {
+      nonEmpty: true,
+      maxLength: 200,
+    });
+  if (o.motionSignatureId !== undefined)
+    performance.motionSignatureId = readString(o, 'motionSignatureId', 'performance', fail, {
+      nonEmpty: true,
+      maxLength: 200,
+    });
+  if (o.sourceVideoAssetId !== undefined)
+    performance.sourceVideoAssetId = readString(o, 'sourceVideoAssetId', 'performance', fail, {
+      nonEmpty: true,
+      maxLength: 200,
+    });
+  if (o.generatedVideoAssetId !== undefined)
+    performance.generatedVideoAssetId = readString(
+      o,
+      'generatedVideoAssetId',
+      'performance',
+      fail,
+      { nonEmpty: true, maxLength: 200 },
+    );
+  if (o.duration !== undefined) {
+    performance.duration = readNumber(o, 'duration', 'performance', fail, {
+      min: 0,
+      max: 86_400,
+    });
+  }
+  if (o.recordedAt !== undefined) {
+    performance.recordedAt = readString(o, 'recordedAt', 'performance', fail, {
+      maxLength: 100,
+    });
+  }
+  if (o.recordingStatus !== undefined) {
+    performance.recordingStatus = readChoice(o, 'recordingStatus', 'performance', fail, [
+      'not-recorded',
+      'generated-only',
+      'generated-and-source',
+      'partial',
+    ] as const);
+  }
+  if (o.mappingSettings !== undefined) {
+    const m = readObject(o.mappingSettings, 'performance.mappingSettings', fail);
+    performance.mappingSettings = {
+      intensity: readNumber(m, 'intensity', 'performance.mappingSettings', fail, {
+        min: 0,
+        max: 3,
+      }),
+      volume: readNumber(m, 'volume', 'performance.mappingSettings', fail, { min: 0, max: 1 }),
+      muted: readBoolean(m, 'muted', 'performance.mappingSettings', fail),
+      sensitivity: readNumber(m, 'sensitivity', 'performance.mappingSettings', fail, {
+        min: 0,
+        max: 2,
+      }),
+    };
+    if (m.bodyTrackingEnabled !== undefined)
+      performance.mappingSettings.bodyTrackingEnabled = readBoolean(
+        m,
+        'bodyTrackingEnabled',
+        'performance.mappingSettings',
+        fail,
+      );
+    if (m.liveSoundSource !== undefined)
+      performance.mappingSettings.liveSoundSource = readChoice(
+        m,
+        'liveSoundSource',
+        'performance.mappingSettings',
+        fail,
+        ['grid', 'material'] as const,
+      );
+    if (m.usedSoundGrid !== undefined)
+      performance.mappingSettings.usedSoundGrid = readBoolean(
+        m,
+        'usedSoundGrid',
+        'performance.mappingSettings',
+        fail,
+      );
+    if (m.soundGrid !== undefined) {
+      const grid = readObject(m.soundGrid, 'performance.mappingSettings.soundGrid', fail);
+      performance.mappingSettings.soundGrid = {
+        size: readNumber(grid, 'size', 'performance.mappingSettings.soundGrid', fail, {
+          integer: true,
+          min: 0,
+          max: 3,
+        }),
+        mode: readChoice(grid, 'mode', 'performance.mappingSettings.soundGrid', fail, [
+          'hold',
+          'strike',
+          'both',
+        ] as const),
+        voice: readChoice(grid, 'voice', 'performance.mappingSettings.soundGrid', fail, [
+          'glass',
+          'reed',
+          'bell',
+        ] as const),
+        scale: readChoice(grid, 'scale', 'performance.mappingSettings.soundGrid', fail, [
+          'pentatonic',
+          'major',
+          'minor',
+          'wholeTone',
+        ] as const),
+        root: readNumber(grid, 'root', 'performance.mappingSettings.soundGrid', fail, {
+          integer: true,
+          min: 0,
+          max: 127,
+        }),
+        volume: readNumber(grid, 'volume', 'performance.mappingSettings.soundGrid', fail, {
+          min: 0,
+          max: 1,
+        }),
+        response: readNumber(grid, 'response', 'performance.mappingSettings.soundGrid', fail, {
+          min: 0,
+          max: 1,
+        }),
+      };
+    }
+  }
+  performance.timestampedSettingChanges = readSettingChanges(o.timestampedSettingChanges, fail);
+  return performance;
+}
+
 /**
  * Check a current-version composition object thoroughly and return a clean copy
  * (unknown keys are dropped). Throws FileFormatError.
@@ -167,6 +379,7 @@ export function validateComposition(raw: unknown): Composition {
         min: 0,
         max: 100,
       }),
+      ...(tl.clips === undefined ? {} : { clips: readClipWindows(tl.clips, fail) }),
     },
     linked: readBoolean(o, 'linked', '', fail),
     visual: readMaterial(o.visual, 'visual', fail),
@@ -191,6 +404,7 @@ export function validateComposition(raw: unknown): Composition {
     },
     status: readChoice(o, 'status', '', fail, ['draft', 'kept', 'set-aside'] as const),
     notes: readString(o, 'notes', '', fail, { maxLength: 200_000 }),
+    performance: readPerformance(o.performance, fail),
   };
   if (o.thumbnail !== undefined && o.thumbnail !== null) {
     composition.thumbnail = readString(o, 'thumbnail', '', fail, {
@@ -269,6 +483,7 @@ export function serializeComposition(c: Composition): string {
       tailSec: c.timeline.tailSec,
       smoothing: c.timeline.smoothing,
       signatureStrength: c.timeline.signatureStrength,
+      ...(c.timeline.clips ? { clips: c.timeline.clips } : {}),
     },
     linked: c.linked,
     visual: {
@@ -288,5 +503,18 @@ export function serializeComposition(c: Composition): string {
     status: c.status,
     notes: c.notes,
     thumbnail: c.thumbnail,
+    performance: {
+      origin: c.performance.origin,
+      sourceType: c.performance.sourceType,
+      sessionId: c.performance.sessionId,
+      motionSignatureId: c.performance.motionSignatureId,
+      sourceVideoAssetId: c.performance.sourceVideoAssetId,
+      generatedVideoAssetId: c.performance.generatedVideoAssetId,
+      mappingSettings: c.performance.mappingSettings,
+      timestampedSettingChanges: c.performance.timestampedSettingChanges,
+      duration: c.performance.duration,
+      recordedAt: c.performance.recordedAt,
+      recordingStatus: c.performance.recordingStatus,
+    },
   });
 }

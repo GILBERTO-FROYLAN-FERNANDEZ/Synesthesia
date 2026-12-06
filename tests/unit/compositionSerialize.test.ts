@@ -13,7 +13,7 @@ import type { JsonObject } from '../../src/signature/serialize';
 function makeComposition(overrides: Partial<Composition> = {}): Composition {
   return {
     format: 'sp-composition',
-    version: 1,
+    version: 2,
     id: 'c0ffee00-0000-4000-8000-000000000001',
     name: 'Track 07',
     createdAt: '2026-09-28T10:00:00.000Z',
@@ -51,6 +51,7 @@ function makeComposition(overrides: Partial<Composition> = {}): Composition {
     status: 'kept',
     notes: 'The honey hides the blink.\nTry less viscosity.',
     thumbnail: 'data:image/png;base64,iVBORw0KGgo=',
+    performance: { origin: 'studio', sourceType: 'recordedClip' },
     ...overrides,
   };
 }
@@ -70,6 +71,18 @@ function catchError(fn: () => unknown): FileFormatError {
 }
 
 describe('composition files', () => {
+  it('preserves edited clip positions and trims', () => {
+    const composition = makeComposition();
+    composition.timeline.clips = {
+      movement: { startSec: 0.5, endSec: 1.5, sourceStartSec: 0.2 },
+      visual: { startSec: 0.25, endSec: 2.1 },
+      sound: { startSec: 0.75, endSec: 1.8 },
+    };
+    expect(parseComposition(serializeComposition(composition)).timeline.clips).toEqual(
+      composition.timeline.clips,
+    );
+  });
+
   it.each([
     'signature',
     'wake',
@@ -146,7 +159,67 @@ describe('composition files', () => {
       'updatedAt',
       'signature',
     ]);
-    expect(keys.at(-1)).toBe('thumbnail');
+    expect(keys.at(-1)).toBe('performance');
+  });
+
+  it('migrates version 1 studio compositions without changing their editable settings', () => {
+    const current = rawCopy(makeComposition());
+    const old: JsonObject = { ...current, version: 1 };
+    delete old.performance;
+    const migrated = parseComposition(JSON.stringify(old));
+    expect(migrated.version).toBe(2);
+    expect(migrated.performance).toEqual({ origin: 'studio', sourceType: 'recordedClip' });
+    expect(migrated.visual).toEqual(makeComposition().visual);
+    expect(migrated.sound).toEqual(makeComposition().sound);
+  });
+
+  it('round-trips live performance provenance and recording links', () => {
+    const performance = {
+      origin: 'performance' as const,
+      sourceType: 'liveCamera' as const,
+      sessionId: 'session-1',
+      motionSignatureId: 'signature-1',
+      generatedVideoAssetId: 'generated-1',
+      duration: 12.5,
+      recordedAt: '2026-10-20T08:58:00.000Z',
+      recordingStatus: 'generated-only' as const,
+      mappingSettings: {
+        intensity: 1.2,
+        volume: 0.7,
+        muted: false,
+        sensitivity: 1,
+        bodyTrackingEnabled: true,
+        liveSoundSource: 'grid' as const,
+        usedSoundGrid: true,
+        soundGrid: {
+          size: 2,
+          mode: 'both' as const,
+          voice: 'glass',
+          scale: 'minor',
+          root: 48,
+          volume: 0.6,
+          response: 0.5,
+        },
+      },
+      timestampedSettingChanges: [
+        {
+          atSec: 2,
+          visualMaterialId: 'water',
+          visualMapping: 'ripples' as const,
+          soundMaterialId: 'breath',
+          intensity: 1.2,
+          volume: 0.7,
+          muted: false,
+          sensitivity: 1,
+          visualProperties: { brightness: 0.65 },
+          soundProperties: { viscosity: 0.7 },
+          bodyTrackingEnabled: false,
+        },
+      ],
+    };
+    expect(
+      parseComposition(serializeComposition(makeComposition({ performance }))).performance,
+    ).toEqual(performance);
   });
 
   it('refuse text that is not JSON', () => {

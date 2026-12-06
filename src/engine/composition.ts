@@ -13,6 +13,12 @@ export interface TimelineSettings {
   tailSec: number;
   smoothing: number;
   signatureStrength: number;
+  /** Editable windows on the existing movement, visual and sound tracks. */
+  clips?: {
+    movement: { startSec: number; endSec: number; sourceStartSec: number };
+    visual: { startSec: number; endSec: number };
+    sound: { startSec: number; endSec: number };
+  };
 }
 
 export interface MaterialSettings {
@@ -33,6 +39,56 @@ export interface RenderSettings {
 
 export type CompositionStatus = 'draft' | 'kept' | 'set-aside';
 
+export type CompositionOrigin = 'studio' | 'performance' | 'collaborative';
+export type CompositionSourceType = 'recordedClip' | 'liveCamera';
+export type RecordingStatus =
+  'not-recorded' | 'generated-only' | 'generated-and-source' | 'partial';
+
+export interface TimestampedSettingChange {
+  atSec: number;
+  visualMaterialId: string;
+  visualMapping?: VisualMapping;
+  soundMaterialId: string;
+  intensity: number;
+  volume: number;
+  muted: boolean;
+  sensitivity: number;
+  visualProperties?: PropertyValues;
+  soundProperties?: PropertyValues;
+  bodyTrackingEnabled?: boolean;
+}
+
+export interface PerformanceMetadata {
+  origin: CompositionOrigin;
+  sourceType: CompositionSourceType;
+  sessionId?: string;
+  motionSignatureId?: string;
+  sourceVideoAssetId?: string;
+  generatedVideoAssetId?: string;
+  mappingSettings?: {
+    intensity: number;
+    volume: number;
+    muted: boolean;
+    sensitivity: number;
+    bodyTrackingEnabled?: boolean;
+    liveSoundSource?: 'grid' | 'material';
+    soundGrid?: {
+      size: number;
+      mode: 'hold' | 'strike' | 'both';
+      voice: string;
+      scale: string;
+      root: number;
+      volume: number;
+      response: number;
+    };
+    usedSoundGrid?: boolean;
+  };
+  timestampedSettingChanges?: TimestampedSettingChange[];
+  duration?: number;
+  recordedAt?: string;
+  recordingStatus?: RecordingStatus;
+}
+
 export interface ChanceRecord {
   albumId?: string;
   index?: number;
@@ -45,7 +101,7 @@ export interface ChanceRecord {
 
 export interface Composition {
   format: 'sp-composition';
-  version: 1;
+  version: 2;
   id: string;
   name: string;
   createdAt: string;
@@ -65,10 +121,12 @@ export interface Composition {
   notes: string;
   /** Small data URL of a still of the wake. */
   thumbnail?: string;
+  /** Additive provenance and recording links. Binary media is stored outside this record. */
+  performance: PerformanceMetadata;
 }
 
 export const COMPOSITION_FORMAT = 'sp-composition';
-export const COMPOSITION_VERSION = 1;
+export const COMPOSITION_VERSION = 2;
 
 export interface ControlRange {
   min: number;
