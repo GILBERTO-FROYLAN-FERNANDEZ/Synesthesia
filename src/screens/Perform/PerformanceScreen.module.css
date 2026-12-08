@@ -61,14 +61,15 @@
 .previewModes button[aria-pressed=true]{border-color:color-mix(in srgb,var(--color-water) 50%,transparent);background:var(--color-basin-raised);color:var(--color-pearl)}
 .previewModes button:focus-visible{outline:2px solid var(--color-water);outline-offset:1px}
 .stagePanes{position:relative;display:grid;grid-row:2;grid-template-columns:minmax(0,0fr) minmax(0,1fr);align-items:center;min-width:0;min-height:0;overflow:hidden;background:#07151f;transition:grid-template-columns 500ms cubic-bezier(.22,1,.36,1),padding 500ms ease,gap 500ms ease;gap:0;padding:0}
-.stageCompare{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:12px}
+.stageCompare{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px;padding:12px}
 .compareCamera{position:relative;display:grid;place-items:center;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:#081923;opacity:0;transform:translateX(-12px);border-radius:8px;transition:opacity 350ms ease,transform 500ms cubic-bezier(.22,1,.36,1)}
-.stageCompare .compareCamera{opacity:1;transform:translateX(0)}
-.compareCamera video{width:100%;height:100%;display:block;object-fit:contain;transform:scaleX(-1)}
+.stageCompare .compareCamera{opacity:1;transform:translateX(0);height:auto;aspect-ratio:1;max-height:100%}
+.compareCamera video{width:100%;height:100%;position:absolute;inset:0;display:block;object-fit:cover;object-position:center;transform:scaleX(-1)}
 .canvasHost{position:relative;display:grid;place-items:center;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:#000;border-radius:0;transition:border-radius 400ms ease}
-.stageCompare .canvasHost{border-radius:8px}
-.canvasHost canvas{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center}
+.stageCompare .canvasHost{border-radius:8px;height:auto;aspect-ratio:16/9;max-height:100%}
+.canvasHost canvas{display:block;width:100%;height:90%;max-width:none;max-height:none;object-fit:contain;object-position:center}
 .stagePanes:fullscreen{width:100vw;height:100vh;grid-row:auto}
+.stagePanes:fullscreen:not(.stageCompare) .canvasHost canvas{height:100%;object-fit:cover}
 .paneLabel{position:absolute;z-index:3;left:10px;bottom:10px;max-width:calc(100% - 20px);padding:4px 8px;overflow:hidden;border:1px solid color-mix(in srgb,var(--color-silt) 50%,transparent);border-radius:var(--radius-sm);background:color-mix(in srgb,var(--color-deep) 88%,transparent);color:var(--color-mist);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
 .canvasHost .paneLabel{opacity:0;transition:opacity 250ms ease}
 .stageCompare .canvasHost .paneLabel{opacity:1}

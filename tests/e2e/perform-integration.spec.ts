@@ -116,9 +116,9 @@ test('Perform can center the live visual beside the camera preview', async ({ pa
     return pane.evaluate((element) => {
       const camera = element.querySelector('video')!.parentElement!.getBoundingClientRect();
       const result = element.querySelector('canvas')!.parentElement!.getBoundingClientRect();
-      return Math.abs(camera.width - result.width);
+      return Math.abs(camera.width / camera.height - 1) + Math.abs(result.width / result.height - 16 / 9);
     });
-  }).toBeLessThan(2);
+  }).toBeLessThan(0.05);
   const geometry = await page.evaluate(() => {
     const host = document.querySelector('[class*="stagePanes"]')!;
     const camera = host.querySelector('video')!;
