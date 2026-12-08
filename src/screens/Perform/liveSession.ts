@@ -44,6 +44,7 @@ export interface CompletedPerformanceSession {
   generated: RecordedPart | null;
   source: RecordedPart | null;
   recordingError: string | null;
+  recordingStartSec?: number;
   thumbnail?: string;
 }
 

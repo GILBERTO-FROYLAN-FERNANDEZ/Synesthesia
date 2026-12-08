@@ -17,7 +17,7 @@ export interface TimelineSettings {
   clips?: {
     movement: { startSec: number; endSec: number; sourceStartSec: number };
     visual: { startSec: number; endSec: number };
-    sound: { startSec: number; endSec: number };
+    sound: { startSec: number; endSec: number; sourceStartSec?: number };
   };
 }
 
@@ -65,6 +65,10 @@ export interface PerformanceMetadata {
   motionSignatureId?: string;
   sourceVideoAssetId?: string;
   generatedVideoAssetId?: string;
+  /** Studio can replay the captured performance audio or synthesize a sound material. */
+  studioSoundSource?: 'recording' | 'material';
+  /** Time in the captured motion at which performance video recording began. */
+  recordingStartSec?: number;
   mappingSettings?: {
     intensity: number;
     volume: number;

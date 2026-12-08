@@ -54,6 +54,7 @@ export function PerformanceScreen() {
   const motionListenerRef = useRef<LiveRecordingInput['onFrame']>(undefined);
   const changesRef = useRef<TimestampedSettingChange[]>([]);
   const startedRef = useRef(0);
+  const recordingStartRef = useRef<number | undefined>(undefined);
   const abandonTimerRef = useRef<number | null>(null);
   const [settings, setSettings] = useState<PerformanceSettings>(() => {
     const initial = session?.settings;
@@ -376,6 +377,7 @@ export function PerformanceScreen() {
     setError(null);
     try {
       runtime.startRecording(includeSource);
+      recordingStartRef.current = runtime.tracker.elapsedCaptureTime;
       change({ recordSource: includeSource });
       setVideoState('recording');
       return Promise.resolve(true);
@@ -457,6 +459,7 @@ export function PerformanceScreen() {
         generated: recorded.generated,
         source: recorded.source,
         recordingError,
+        recordingStartSec: recorded.generated ? recordingStartRef.current : undefined,
         thumbnail,
       });
       navigate('/perform/review');

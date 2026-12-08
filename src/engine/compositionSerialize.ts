@@ -153,6 +153,9 @@ function readClipWindows(
             }),
           }
         : {}),
+      ...(key === 'sound' && window.sourceStartSec !== undefined
+        ? { sourceStartSec: readNumber(window, 'sourceStartSec', path, fail, { min: 0, max: 86_400 }) }
+        : {}),
     };
   };
   return {
@@ -242,6 +245,10 @@ function readPerformance(value: unknown, fail: Fail): PerformanceMetadata {
       max: 86_400,
     });
   }
+  if (o.recordingStartSec !== undefined)
+    performance.recordingStartSec = readNumber(o, 'recordingStartSec', 'performance', fail, { min: 0, max: 86_400 });
+  if (o.studioSoundSource !== undefined)
+    performance.studioSoundSource = readChoice(o, 'studioSoundSource', 'performance', fail, ['recording', 'material'] as const);
   if (o.recordedAt !== undefined) {
     performance.recordedAt = readString(o, 'recordedAt', 'performance', fail, {
       maxLength: 100,
@@ -510,6 +517,8 @@ export function serializeComposition(c: Composition): string {
       motionSignatureId: c.performance.motionSignatureId,
       sourceVideoAssetId: c.performance.sourceVideoAssetId,
       generatedVideoAssetId: c.performance.generatedVideoAssetId,
+      studioSoundSource: c.performance.studioSoundSource,
+      recordingStartSec: c.performance.recordingStartSec,
       mappingSettings: c.performance.mappingSettings,
       timestampedSettingChanges: c.performance.timestampedSettingChanges,
       duration: c.performance.duration,

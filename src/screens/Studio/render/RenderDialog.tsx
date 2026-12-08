@@ -45,6 +45,7 @@ import type { KineticSignature } from '../../../signature/types';
 import { Button } from '../../../ui/Button';
 import { GuideLink } from '../../../ui/GuideLink';
 import { Toggle } from '../../../ui/Toggle';
+import { usesRecordedSound } from '../../../studio/recordedSound';
 import styles from './RenderDialog.module.css';
 import {
   COPY,
@@ -375,8 +376,8 @@ export function RenderDialog({ composition, signature, onClose }: RenderDialogPr
             hint={COPY.qualityHint}
           />
           <div className={styles.field}>
-            <Toggle label={COPY.loudness} checked={normalize} onChange={setNormalize} />
-            <p className={styles.hint}>{COPY.loudnessHint}</p>
+            <Toggle label={COPY.loudness} checked={usesRecordedSound(composition) ? false : normalize} onChange={setNormalize} disabled={usesRecordedSound(composition)} />
+            <p className={styles.hint}>{usesRecordedSound(composition) ? 'Recorded performance audio keeps its original level.' : COPY.loudnessHint}</p>
           </div>
           <div className={styles.field}>
             <Toggle label={COPY.sidecar} checked={sidecar} onChange={setSidecar} />

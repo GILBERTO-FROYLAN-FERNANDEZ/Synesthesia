@@ -16,6 +16,7 @@ import {
   type ClipWindows,
 } from '../../render/timeline';
 import { takeSnapshot, type SnapshotState } from '../../engine/snapshots';
+import { usesRecordedSound } from '../../studio/recordedSound';
 import { readProperty } from '../../materials/properties';
 import type { PropertyDef } from '../../materials/types';
 import { useStudioStore } from '../../state/studioStore';
@@ -323,8 +324,9 @@ export function StudioTransport() {
   const visualName =
     visualMetas().find((material) => material.id === composition?.visual.materialId)?.name ??
     'Visual';
-  const soundName =
-    soundMetas().find((material) => material.id === composition?.sound.materialId)?.name ?? 'Sound';
+  const soundName = composition && usesRecordedSound(composition)
+    ? 'Recorded Movement Notes'
+    : soundMetas().find((material) => material.id === composition?.sound.materialId)?.name ?? 'Sound';
   const timeHasTenths = wantsTenths(duration);
   const clips = clipWindows(
     composition?.timeline ?? {

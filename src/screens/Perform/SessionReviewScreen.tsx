@@ -101,6 +101,8 @@ export function SessionReviewScreen() {
           sessionId: session.id,
           motionSignatureId: session.signature.id,
           generatedVideoAssetId: generatedId,
+          ...(generatedId && session.recordingStartSec !== undefined ? { recordingStartSec: session.recordingStartSec } : {}),
+          ...(generatedId && (session.settings.usedSoundGrid || session.settings.liveSoundSource === 'grid') ? { studioSoundSource: 'recording' as const } : {}),
           sourceVideoAssetId: sourceId,
           mappingSettings: {
             intensity: session.settings.intensity,
@@ -175,7 +177,7 @@ export function SessionReviewScreen() {
           <div><dt>Recording</dt><dd>{session.generated ? 'Generated audiovisual captured' : 'No generated video captured'}</dd></div>
         </dl>
       </div>
-      {session.settings.usedSoundGrid || session.settings.liveSoundSource === 'grid' ? <p className={styles.notice}>Movement Notes is a live instrument. A generated recording preserves its sound if video recording was enabled. Studio uses the selected sound material when editing this composition; it does not recreate the live notes.</p> : null}
+      {session.settings.usedSoundGrid || session.settings.liveSoundSource === 'grid' ? <p className={styles.notice}>{session.generated ? 'Studio can play the recorded Movement Notes while you edit. You can also switch to Sound Materials.' : 'No performance video was recorded, so the live Movement Notes audio is unavailable in Studio. Studio will use Sound Materials.'}</p> : null}
       <div className={styles.previews}>
         {session.generated ? <RecordingPreview part={session.generated} label="Generated audiovisual output" /> : <p className={styles.empty}>No generated recording exists. You can still save the genuinely captured motion signature and settings.</p>}
         {session.source ? <RecordingPreview part={session.source} label="Original camera reference" /> : null}

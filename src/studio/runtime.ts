@@ -141,6 +141,7 @@ export class StudioRuntime {
   private readonly wallClock: WallClock;
   private readonly sound: StudioSound | null;
   private soundWindowMuted: boolean | null = null;
+  private recordedSound = false;
   private clock: PlaybackClock;
   private composition: Composition;
   private quality: Quality;
@@ -277,6 +278,12 @@ export class StudioRuntime {
     this.loop = loop;
     this.wallClock.setLoop(loop);
     this.sound?.clock.setLoop(loop);
+  }
+
+  setRecordedSound(enabled: boolean): void {
+    this.recordedSound = enabled;
+    this.soundWindowMuted = null;
+    this.applySoundMute(this.clock.now());
   }
 
   /** Move the playhead. The wake is reset and fast-forwarded to it without drawing. */
@@ -510,6 +517,7 @@ export class StudioRuntime {
   private applySoundMute(t: number): void {
     if (!this.sound) return;
     const muted =
+      this.recordedSound ||
       this.composition.mute.sound ||
       !clipActive(this.composition.timeline, 'sound', t, this.sampler.duration);
     if (muted === this.soundWindowMuted) return;

@@ -585,14 +585,14 @@ export function LibraryScreen() {
                           c.performance.mappingSettings?.usedSoundGrid && c.performance.generatedVideoAssetId
                             ? [
                                 {
-                                  label: 'Play recorded performance',
-                                  accessibleLabel: `Play recorded performance ${name}`,
-                                  onSelect: () => openRecording(c.performance.generatedVideoAssetId as string),
-                                },
-                                {
                                   label: 'Open in Studio',
                                   accessibleLabel: `Open ${name} in Studio`,
                                   onSelect: () => openComposition(c.id),
+                                },
+                                {
+                                  label: 'Play recorded performance',
+                                  accessibleLabel: `Play recorded performance ${name}`,
+                                  onSelect: () => openRecording(c.performance.generatedVideoAssetId as string),
                                 },
                               ]
                             : undefined

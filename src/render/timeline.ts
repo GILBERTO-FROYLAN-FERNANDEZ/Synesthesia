@@ -21,7 +21,7 @@ export function clipWindows(timeline: TimelineSettings, duration: number): ClipW
   const defaults: ClipWindows = {
     movement: { startSec: 0, endSec: movementEnd, sourceStartSec: 0 },
     visual: { startSec: 0, endSec: duration },
-    sound: { startSec: 0, endSec: duration },
+    sound: { startSec: 0, endSec: duration, sourceStartSec: 0 },
   };
   const clips = timeline.clips;
   if (!clips) return defaults;
@@ -49,7 +49,7 @@ export function clipWindows(timeline: TimelineSettings, duration: number): ClipW
       sourceStartSec: movementSourceStart,
     },
     visual: bound(clips.visual),
-    sound: bound(clips.sound),
+    sound: { ...bound(clips.sound), sourceStartSec: clamp(clips.sound.sourceStartSec ?? 0, 0, safeDuration) },
   };
 }
 
@@ -74,7 +74,7 @@ export function editClipWindow(
   sourceEnd = duration,
 ): ClipWindows[ClipTrack] {
   const movement = 'sourceStartSec' in window;
-  const sourceStart = movement ? window.sourceStartSec : 0;
+  const sourceStart = movement ? window.sourceStartSec ?? 0 : 0;
   const min = Math.min(0.1, duration);
   const round = (v: number) => Math.round(v * 100) / 100;
   const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));

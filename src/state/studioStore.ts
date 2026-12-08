@@ -210,6 +210,7 @@ export interface StudioState {
 
   setProperty: (field: Field, id: string, value: number, gesture: Gesture) => void;
   setMaterial: (field: Field, materialId: string) => void;
+  setStudioSoundSource: (source: 'recording' | 'material') => void;
   setVisualMapping: (mapping: VisualMapping) => void;
   applyMotionPreset: (settings: MotionPresetSettings) => boolean;
   setLinked: (linked: boolean) => void;
@@ -653,6 +654,11 @@ export const useStudioStore = create<StudioState>()((set, get) => {
       )
         return;
       commit(switchMaterial(state, field, meta, registryCatalog));
+    },
+    setStudioSoundSource: (source) => {
+      const composition = get().composition;
+      if (!composition) return;
+      set({ composition: { ...composition, performance: { ...composition.performance, studioSoundSource: source } } });
     },
     setVisualMapping: (mapping) => {
       const state = present();
