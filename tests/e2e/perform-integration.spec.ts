@@ -92,6 +92,16 @@ test('Perform can center the live visual beside the camera preview', async ({ pa
   expect(buttonBox!.x).toBeGreaterThan(liveBox!.x);
   await expand.click();
   await expect(page.getByRole('button', { name: 'Collapse panel' })).toBeVisible();
+  await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  const fullscreenBounds = await page.evaluate(() => {
+    const container = document.fullscreenElement!.getBoundingClientRect();
+    const canvas = document.fullscreenElement!.querySelector('canvas')!.getBoundingClientRect();
+    return { width: Math.abs(container.width - canvas.width), height: Math.abs(container.height - canvas.height) };
+  });
+  expect(fullscreenBounds.width).toBeLessThan(2);
+  expect(fullscreenBounds.height).toBeLessThan(2);
+  await page.evaluate(() => document.exitFullscreen());
   await page.getByRole('button', { name: 'Side by side' }).click();
 
   const cameraPane = page.getByText('Camera', { exact: true });

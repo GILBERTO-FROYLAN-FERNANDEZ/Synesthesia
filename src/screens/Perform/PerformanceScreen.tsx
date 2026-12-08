@@ -510,6 +510,10 @@ export function PerformanceScreen() {
             <span className={styles.eyebrow}>Movement source</span>
             <h2>Live camera</h2>
           </div>
+          <div className={styles.previewModes} role="group" aria-label="Live preview view">
+            <button type="button" aria-pressed={previewMode === 'result'} onClick={() => setPreviewMode('result')}>Result</button>
+            <button type="button" aria-pressed={previewMode === 'compare'} onClick={() => setPreviewMode('compare')}>Side by side</button>
+          </div>
           <div className={styles.camera} style={{ aspectRatio: cameraAspect }}>
             <video
               ref={videoRef}
@@ -572,22 +576,6 @@ export function PerformanceScreen() {
               <small>{getVisualMaterial(settings.visualId)?.meta.name} visual · {gridMode ? 'Movement Notes' : `${getSoundMaterial(settings.soundId)?.meta.name} sound`}</small>
             </div>
             <div className={styles.stageActions}>
-              <div className={styles.previewModes} role="group" aria-label="Live preview view">
-                <button
-                  type="button"
-                  aria-pressed={previewMode === 'result'}
-                  onClick={() => setPreviewMode('result')}
-                >
-                  Result
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={previewMode === 'compare'}
-                  onClick={() => setPreviewMode('compare')}
-                >
-                  Side by side
-                </button>
-              </div>
               <span className={styles.stageLive}><i aria-hidden="true" />{videoState === 'recording' ? 'Recording' : 'Live'}</span>
               <button
                 type="button"
