@@ -124,7 +124,7 @@ export function PerformanceScreen() {
       video.pause();
       video.srcObject = null;
     };
-  }, [session, previewMode]);
+  }, [session]);
 
   useEffect(() => {
     if (abandonTimerRef.current !== null) {
@@ -602,17 +602,13 @@ export function PerformanceScreen() {
             </div>
           </div>
           <div className={`${styles.stagePanes} ${previewMode === 'compare' ? styles.stageCompare : ''}`}>
-            {previewMode === 'compare' ? (
-              <div className={styles.compareCamera}>
-                <video ref={compareVideoRef} autoPlay muted playsInline />
-                <span className={styles.paneLabel}>Camera</span>
-              </div>
-            ) : null}
+            <div className={styles.compareCamera} aria-hidden={previewMode !== 'compare'}>
+              <video ref={compareVideoRef} autoPlay muted playsInline />
+              <span className={styles.paneLabel}>Camera</span>
+            </div>
             <div ref={stageRef} className={styles.canvasHost}>
               <div ref={setRecordingOverlay} className={styles.recordingOverlay} />
-              {previewMode === 'compare' ? (
-                <span className={styles.paneLabel}>Generated visual</span>
-              ) : null}
+              <span className={styles.paneLabel} aria-hidden={previewMode !== 'compare'}>Generated visual</span>
             </div>
           </div>
           {previewMode === 'result' ? (

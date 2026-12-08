@@ -93,6 +93,14 @@ test('Perform can center the live visual beside the camera preview', async ({ pa
   await expect
     .poll(() => page.locator('video').nth(1).evaluate((video) => (video as HTMLVideoElement).videoWidth))
     .toBeGreaterThan(0);
+  await expect.poll(async () => {
+    const pane = page.locator('[class*="stagePanes"]');
+    return pane.evaluate((element) => {
+      const camera = element.querySelector('video')!.parentElement!.getBoundingClientRect();
+      const result = element.querySelector('canvas')!.parentElement!.getBoundingClientRect();
+      return Math.abs(camera.width - result.width);
+    });
+  }).toBeLessThan(2);
   const geometry = await page.evaluate(() => {
     const host = document.querySelector('[class*="stagePanes"]')!;
     const camera = host.querySelector('video')!;
@@ -105,7 +113,7 @@ test('Perform can center the live visual beside the camera preview', async ({ pa
       camera: { x: cameraRect.x, width: cameraRect.width },
       canvas: { x: canvasRect.x, width: canvasRect.width },
       centerDelta: Math.abs(
-        canvasRect.x + canvasRect.width / 2 - (cameraRect.x + cameraRect.width + hostRect.width / 4),
+        canvasRect.x + canvasRect.width / 2 - (canvas.parentElement!.getBoundingClientRect().x + canvas.parentElement!.getBoundingClientRect().width / 2),
       ),
     };
   });
@@ -113,6 +121,9 @@ test('Perform can center the live visual beside the camera preview', async ({ pa
   expect(geometry.camera.width).toBeGreaterThan(0);
   expect(geometry.canvas.width).toBeGreaterThan(0);
   expect(geometry.centerDelta).toBeLessThan(3);
+  await page.getByRole('button', { name: 'Result', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Result', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Side by side' }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
