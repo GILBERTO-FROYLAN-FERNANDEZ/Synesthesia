@@ -588,6 +588,7 @@ export function PerformanceScreen() {
                   Side by side
                 </button>
               </div>
+              <span className={styles.stageLive}><i aria-hidden="true" />{videoState === 'recording' ? 'Recording' : 'Live'}</span>
               <button
                 type="button"
                 className={`${styles.openInspector} ${inspectorOpen ? styles.openInspectorHidden : ''}`}
@@ -596,9 +597,8 @@ export function PerformanceScreen() {
                 aria-expanded={inspectorOpen}
                 inert={inspectorOpen}
               >
-                Show visual controls
+                Expand panel ›
               </button>
-              <span className={styles.stageLive}><i aria-hidden="true" />{videoState === 'recording' ? 'Recording' : 'Live'}</span>
             </div>
           </div>
           <div className={`${styles.stagePanes} ${previewMode === 'compare' ? styles.stageCompare : ''}`}>
@@ -626,7 +626,7 @@ export function PerformanceScreen() {
         >
           <div className={styles.inspectorHeading}>
             <div><span className={styles.eyebrow}>Selected {editingVisual ? 'visual' : 'sound'} layer</span><h2>{editingVisual ? 'Visual material' : 'Sound material'}</h2></div>
-            <button type="button" className={styles.collapseInspector} onClick={() => setInspectorOpen(false)} aria-label="Hide material controls" title="Hide material controls">Hide panel ‹</button>
+            <button type="button" className={styles.collapseInspector} onClick={() => setInspectorOpen(false)} aria-label="Collapse panel" title="Collapse material controls">Collapse panel ‹</button>
           </div>
           <div className={styles.trackingControls}>
             <Toggle

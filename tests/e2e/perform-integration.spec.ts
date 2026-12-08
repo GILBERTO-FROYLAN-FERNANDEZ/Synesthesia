@@ -84,6 +84,14 @@ test('Perform can center the live visual beside the camera preview', async ({ pa
   await expect(page.getByRole('button', { name: 'Record', exact: true })).toBeEnabled({
     timeout: 30_000,
   });
+  await page.getByRole('button', { name: 'Collapse panel' }).click();
+  const expand = page.getByRole('button', { name: 'Expand panel' });
+  await expect(expand).toBeVisible();
+  const buttonBox = await expand.boundingBox();
+  const liveBox = await page.getByText('Live', { exact: true }).last().boundingBox();
+  expect(buttonBox!.x).toBeGreaterThan(liveBox!.x);
+  await expand.click();
+  await expect(page.getByRole('button', { name: 'Collapse panel' })).toBeVisible();
   await page.getByRole('button', { name: 'Side by side' }).click();
 
   const cameraPane = page.getByText('Camera', { exact: true });
