@@ -46,7 +46,7 @@ export function SessionReviewScreen() {
     let sourceId: string | undefined;
     let mediaWarning: string | null = null;
     try {
-      await saveSignature(session.signature, { thumbnail: session.thumbnail });
+      await saveSignature(session.signature);
       const persist = async (
         part: CompletedPerformanceSession['generated'],
         kind: 'generated-video' | 'source-video',

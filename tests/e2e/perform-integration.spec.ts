@@ -62,8 +62,7 @@ test('live camera recording becomes an editable Library composition', async ({ p
   const backup = await backupDownload;
   const backupFiles = unzipSync(new Uint8Array(readFileSync(await backup.path())));
   expect(Object.keys(backupFiles).filter((path) => path.startsWith('media/'))).toHaveLength(2);
-  await compositions.getByRole('button', { name: /^More actions for / }).click();
-  await page.getByRole('menuitem', { name: 'Play generated recording' }).click();
+  await compositions.getByRole('button', { name: /^Play recorded performance / }).click();
   await expect(page.getByRole('heading', { name: 'Generated performance' })).toBeVisible();
   await expect(page.locator('video')).toHaveCount(1);
   await page.getByRole('button', { name: 'Back to Library' }).click();
@@ -105,8 +104,9 @@ test('recorded videos load and play in Session Review', async ({ page }) => {
   await page.getByRole('button', { name: 'Save as Composition' }).click();
   await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
   const compositions = page.getByRole('list', { name: 'Compositions' });
-  await compositions.getByRole('button', { name: /^More actions for / }).click();
-  await page.getByRole('menuitem', { name: 'Play generated recording' }).click();
+  await expect(compositions.locator('li img')).toHaveCount(1);
+  await expect(page.getByRole('list', { name: 'Motion Clips' }).locator('li img')).toHaveCount(1);
+  await compositions.getByRole('button', { name: /^Play recorded performance / }).click();
   await expect.poll(() => page.locator('video').evaluate((video) => (video as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(2);
 });
 

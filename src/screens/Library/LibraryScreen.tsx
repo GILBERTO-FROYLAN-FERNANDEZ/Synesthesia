@@ -579,6 +579,24 @@ export function LibraryScreen() {
                         name={name}
                         kind="Composition"
                         thumbnail={c.thumbnail}
+                        previewAssetId={c.performance.generatedVideoAssetId}
+                        previewSignatureId={c.signature.id}
+                        actions={
+                          c.performance.mappingSettings?.usedSoundGrid && c.performance.generatedVideoAssetId
+                            ? [
+                                {
+                                  label: 'Play recorded performance',
+                                  accessibleLabel: `Play recorded performance ${name}`,
+                                  onSelect: () => openRecording(c.performance.generatedVideoAssetId as string),
+                                },
+                                {
+                                  label: 'Open in Studio',
+                                  accessibleLabel: `Open ${name} in Studio`,
+                                  onSelect: () => openComposition(c.id),
+                                },
+                              ]
+                            : undefined
+                        }
                         details={[
                           `${recorded}${status}`,
                           `From “${signatureName(c.signature.name)}”`,
@@ -661,6 +679,7 @@ export function LibraryScreen() {
                         name={name}
                         kind="Motion Signature"
                         thumbnail={meta.thumbnail || undefined}
+                        previewSignatureId={meta.id}
                         details={[
                           uses > 0
                             ? `${formatDuration(meta.durationSec)} · used in ${countOf(uses, 'composition', 'compositions')}`
