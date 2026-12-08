@@ -93,6 +93,10 @@ export class LiveMotionTracker {
     return this.current;
   }
 
+  get elapsedCaptureTime(): number {
+    return this.running ? Math.max(0, (performance.now() - this.captureStarted) / 1000) : 0;
+  }
+
   setSensitivity(value: number): void {
     this.sensitivity = Math.max(0.1, Math.min(2, value));
   }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { createComposition } from '../../engine/compositionFactory';
 import { DEFAULT_RENDER_SETTINGS, type Composition } from '../../engine/composition';
@@ -20,11 +20,12 @@ import {
   type CompletedPerformanceSession,
 } from './liveSession';
 import styles from './SessionReviewScreen.module.css';
+import { useVideoBlob } from './useVideoBlob';
 
 function RecordingPreview({ part, label }: { part: NonNullable<CompletedPerformanceSession['generated']>; label: string }) {
-  const url = useMemo(() => URL.createObjectURL(part.blob), [part.blob]);
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  return <div className={styles.preview}><h3>{label}</h3><video src={url} controls playsInline /></div>;
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useVideoBlob(videoRef, part.blob);
+  return <div className={styles.preview}><h3>{label}</h3><video ref={videoRef} controls playsInline preload="metadata" /></div>;
 }
 
 export function SessionReviewScreen() {
@@ -45,7 +46,7 @@ export function SessionReviewScreen() {
     let sourceId: string | undefined;
     let mediaWarning: string | null = null;
     try {
-      await saveSignature(session.signature, { thumbnail: session.thumbnail });
+      await saveSignature(session.signature);
       const persist = async (
         part: CompletedPerformanceSession['generated'],
         kind: 'generated-video' | 'source-video',
@@ -100,6 +101,8 @@ export function SessionReviewScreen() {
           sessionId: session.id,
           motionSignatureId: session.signature.id,
           generatedVideoAssetId: generatedId,
+          ...(generatedId && session.recordingStartSec !== undefined ? { recordingStartSec: session.recordingStartSec } : {}),
+          ...(generatedId && (session.settings.usedSoundGrid || session.settings.liveSoundSource === 'grid') ? { studioSoundSource: 'recording' as const } : {}),
           sourceVideoAssetId: sourceId,
           mappingSettings: {
             intensity: session.settings.intensity,
@@ -174,7 +177,7 @@ export function SessionReviewScreen() {
           <div><dt>Recording</dt><dd>{session.generated ? 'Generated audiovisual captured' : 'No generated video captured'}</dd></div>
         </dl>
       </div>
-      {session.settings.usedSoundGrid || session.settings.liveSoundSource === 'grid' ? <p className={styles.notice}>Movement Notes is a live instrument. A generated recording preserves its sound if video recording was enabled. Studio uses the selected sound material when editing this composition; it does not recreate the live notes.</p> : null}
+      {session.settings.usedSoundGrid || session.settings.liveSoundSource === 'grid' ? <p className={styles.notice}>{session.generated ? 'Studio can play the recorded Movement Notes while you edit. You can also switch to Sound Materials.' : 'No performance video was recorded, so the live Movement Notes audio is unavailable in Studio. Studio will use Sound Materials.'}</p> : null}
       <div className={styles.previews}>
         {session.generated ? <RecordingPreview part={session.generated} label="Generated audiovisual output" /> : <p className={styles.empty}>No generated recording exists. You can still save the genuinely captured motion signature and settings.</p>}
         {session.source ? <RecordingPreview part={session.source} label="Original camera reference" /> : null}

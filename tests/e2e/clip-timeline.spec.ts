@@ -58,7 +58,6 @@ test('Studio timeline playhead drags and keyboard seeks the same preview clock',
   const playhead = page.getByRole('slider', { name: 'Timeline playhead' });
   const scrub = page.getByRole('slider', { name: 'Playhead', exact: true });
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
-  await expect(page.getByText('A–D: session snapshots · click + to store')).toBeVisible();
   await expect(playhead).toHaveAttribute('aria-valuenow', '0');
   await drag(page, playhead, 100);
   const moved = Number(await playhead.getAttribute('aria-valuenow'));

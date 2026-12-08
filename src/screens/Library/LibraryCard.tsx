@@ -1,8 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActionMenu, type ActionMenuItem } from '../../ui/ActionMenu';
 import { Button } from '../../ui/Button';
 import { InlineRename } from '../../ui/InlineRename';
 import styles from './LibraryCard.module.css';
+import { resolveLibraryPreview } from './libraryPreview';
 
 /** An action shown on the card itself rather than in its menu. */
 export interface CardAction {
@@ -17,6 +18,8 @@ export interface LibraryCardProps {
   kind?: string;
   /** Data URL of the wake (signature sketch or composition still); none shows a placeholder. */
   thumbnail?: string;
+  previewAssetId?: string;
+  previewSignatureId?: string;
   /** Short plain lines under the name. */
   details: ReactNode[];
   /** A gentle warning shown under the details (e.g. a missing signature). */
@@ -59,6 +62,8 @@ export function LibraryCard({
   name,
   kind,
   thumbnail,
+  previewAssetId,
+  previewSignatureId,
   details,
   warning,
   renaming,
@@ -72,6 +77,15 @@ export function LibraryCard({
   const openRef = useRef<HTMLButtonElement>(null);
   const wasRenaming = useRef(renaming);
   const [first, ...rest] = actions ?? [];
+  const [resolvedThumbnail, setResolvedThumbnail] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    let active = true;
+    void resolveLibraryPreview(thumbnail, previewAssetId, previewSignatureId)
+      .then((url) => { if (active) setResolvedThumbnail(url); })
+      .catch(() => { if (active) setResolvedThumbnail(undefined); });
+    return () => { active = false; };
+  }, [thumbnail, previewAssetId, previewSignatureId]);
 
   // When renaming ends, the name field disappears. If that left focus nowhere, put it back
   // on this card (its Open control) rather than at the top of the page.
@@ -83,8 +97,8 @@ export function LibraryCard({
     wasRenaming.current = renaming;
   }, [renaming]);
 
-  const picture = thumbnail ? (
-    <img src={thumbnail} alt="" draggable={false} className={styles.image} />
+  const picture = resolvedThumbnail ? (
+    <img src={resolvedThumbnail} alt="" draggable={false} className={styles.image} />
   ) : (
     <PlaceholderWake />
   );

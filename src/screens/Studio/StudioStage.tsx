@@ -14,6 +14,10 @@ import { CloseIcon } from '../../ui/icons';
 import { soundMetas, visualMetas } from '../../studio/catalog';
 import styles from './Studio.module.css';
 import { StudioSourceVideo, type StudioView } from './StudioSource';
+import { getMediaAsset } from '../../library';
+import { useVideoBlob } from '../Perform/useVideoBlob';
+import { clipWindows } from '../../render/timeline';
+import { usesRecordedSound } from '../../studio/recordedSound';
 
 /** Hide the pointer after this long without movement in presentation mode. */
 const CURSOR_IDLE_MS = 2000;
@@ -77,6 +81,9 @@ export function StudioStage({
   const hostRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<StudioRuntime | null>(null);
   const clipLayerRef = useRef<ClipLayer | null>(null);
+  const recordingRef = useRef<HTMLVideoElement>(null);
+  const [recording, setRecording] = useState<{ id: string; blob: Blob } | null>(null);
+  const [recordingError, setRecordingError] = useState(false);
   const session = useStudioStore((s) => s.session);
   const quality = useStudioStore((s) => s.quality);
   const composition = useStudioStore((s) => s.composition);
@@ -86,6 +93,36 @@ export function StudioStage({
   const clipOpacity = useStudioStore((s) => s.clipOpacity);
   const [cursorHidden, setCursorHidden] = useState(false);
   const measuring = quality === null;
+  const recordingId = composition && usesRecordedSound(composition) ? composition.performance.generatedVideoAssetId : undefined;
+  const recordedBlob = recording && recording.id === recordingId ? recording.blob : undefined;
+  useVideoBlob(recordingRef, recordedBlob);
+
+  useEffect(() => {
+    if (!recordingId) return;
+    let active = true;
+    void getMediaAsset(recordingId).then((asset) => {
+      if (!active) return;
+      setRecording(asset ? { id: recordingId, blob: asset.blob } : null);
+      setRecordingError(!asset);
+    }).catch(() => { if (active) setRecordingError(true); });
+    return () => { active = false; };
+  }, [recordingId]);
+
+  const syncRecording = (position: number, playing: boolean) => {
+    const video = recordingRef.current;
+    const c = useStudioStore.getState().composition;
+    const duration = useStudioStore.getState().timeline.duration;
+    if (!video || !c || !usesRecordedSound(c) || !video.src) return;
+    const sound = clipWindows(c.timeline, duration || 0.1).sound;
+    const target = position - sound.startSec + (sound.sourceStartSec ?? 0) - (c.performance.recordingStartSec ?? 0);
+    const active = !c.mute.sound && position >= sound.startSec && position < sound.endSec && target >= 0 && (!Number.isFinite(video.duration) || target < video.duration);
+    if (target >= 0 && Number.isFinite(target) && Math.abs(video.currentTime - target) > 0.15 && !video.seeking) {
+      try { video.currentTime = target; } catch { /* metadata is still loading */ }
+    }
+    if (playing && active) {
+      if (video.paused) void video.play().catch(() => setRecordingError(true));
+    } else if (!video.paused) video.pause();
+  };
 
   // First visit: measure this computer, then remember the tier (SPEC 14.2).
   useEffect(() => {
@@ -121,10 +158,11 @@ export function StudioStage({
       events: state.runtimeEvents,
     });
     runtimeRef.current = runtime;
+    runtime.setRecordedSound(usesRecordedSound(state.composition));
     const controller: TransportController = {
-      play: () => runtime.play(),
-      pause: () => runtime.pause(),
-      togglePlay: () => runtime.togglePlay(),
+      play: () => { runtime.play(); syncRecording(runtime.position, true); },
+      pause: () => { runtime.pause(); syncRecording(runtime.position, false); },
+      togglePlay: () => { runtime.togglePlay(); syncRecording(runtime.position, runtime.playing); },
       seek: (t) => runtime.seek(t),
       scrub: (t, phase) => runtime.scrub(t, phase),
       setLoop: (loop) => runtime.setLoop(loop),
@@ -151,8 +189,17 @@ export function StudioStage({
   }, [measuring, session]);
 
   useEffect(() => {
-    if (composition) runtimeRef.current?.setComposition(composition);
+    if (composition) {
+      runtimeRef.current?.setComposition(composition);
+      runtimeRef.current?.setRecordedSound(usesRecordedSound(composition));
+      if (!usesRecordedSound(composition)) recordingRef.current?.pause();
+    }
   }, [composition]);
+
+  const transport = useStudioStore((s) => s.transport);
+  useEffect(() => {
+    syncRecording(transport.position, transport.playing);
+  });
 
   // The clip layer exists only while the Clip slider is up (after the runtime, which it
   // follows, has been made above).
@@ -223,6 +270,8 @@ export function StudioStage({
     : undefined;
   return (
     <div ref={ref} className={classes} style={aspect} data-view={view}>
+      <video ref={recordingRef} data-testid="recorded-sound" playsInline preload="auto" hidden onError={() => { if (recordingId) setRecordingError(true); }} />
+      {recordingId && recordingError ? <p className={styles.pictureProblem} role="alert">The recorded sound could not be played. Select Sound Materials to use a synthesized sound.</p> : null}
       {presentation ? null : (
         <div className={styles.stageHeader}>
           <div>

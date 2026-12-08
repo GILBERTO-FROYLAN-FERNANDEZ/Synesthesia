@@ -47,6 +47,12 @@ describe('single-clip timeline', () => {
     expect(editClipWindow(windows.sound, 'trim-end', -10, 2)).toEqual({
       startSec: 0.75,
       endSec: 0.85,
+      sourceStartSec: 0,
+    });
+    expect(editClipWindow(windows.sound, 'trim-start', 0.2, 2)).toEqual({
+      startSec: 0.95,
+      endSec: 1.25,
+      sourceStartSec: 0.2,
     });
   });
 

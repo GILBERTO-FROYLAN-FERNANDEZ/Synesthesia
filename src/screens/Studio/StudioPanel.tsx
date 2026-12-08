@@ -20,6 +20,7 @@ import { Slider, type SliderPhase } from '../../ui/Slider';
 import { Toggle } from '../../ui/Toggle';
 import { CompositionSeed } from './CompositionSeed';
 import styles from './Studio.module.css';
+import { hasRecordedSound, usesRecordedSound } from '../../studio/recordedSound';
 
 type InspectorTab = 'visual' | 'sound' | 'movement';
 
@@ -296,7 +297,7 @@ export function StudioPanel() {
         </div>
         <span className={styles.activeMaterial}>
           <i aria-hidden="true" />
-          {selectedMaterial?.name ?? (tab === 'movement' ? 'Signature' : 'Material')}
+          {tab === 'sound' && usesRecordedSound(composition) ? 'Recorded audio' : selectedMaterial?.name ?? (tab === 'movement' ? 'Signature' : 'Material')}
         </span>
       </div>
 
@@ -316,6 +317,22 @@ export function StudioPanel() {
       </div>
 
       <div className={styles.inspectorScroll}>
+        {tab === 'sound' && hasRecordedSound(composition) ? (
+          <section className={styles.materialSection} aria-label="Sound source">
+            <SegmentedControl
+              label="Sound source"
+              options={['Recorded Movement Notes', 'Sound Materials']}
+              value={usesRecordedSound(composition) ? 0 : 1}
+              onChange={(value) => store().setStudioSoundSource(value === 0 ? 'recording' : 'material')}
+            />
+            {usesRecordedSound(composition) ? (
+              <p className={styles.fieldNote}>This plays the sound captured during Perform. Move or trim the sound clip to adjust it. Movement speed changes the visuals; this recording keeps its original speed.</p>
+            ) : null}
+            {usesRecordedSound(composition) && composition.performance.recordingStartSec === undefined ? (
+              <p className={styles.fieldNote}>This older recording has no saved start position. Its audio begins at the start of the sound clip.</p>
+            ) : null}
+          </section>
+        ) : null}
         <PersonalPresets
           settings={{
             visual: composition.visual,
@@ -330,7 +347,15 @@ export function StudioPanel() {
         />
         <div className={styles.controlGroupLabel}>Basic Controls</div>
 
-        {tab === 'visual' || tab === 'sound' ? (
+        {tab === 'sound' && usesRecordedSound(composition) ? (
+          <section className={styles.materialSection} aria-label="Recorded audio controls">
+            <div className={styles.materialLabel}><span>Sound</span><strong>Recorded Movement Notes</strong></div>
+            <div className={styles.materialActions}>
+              <button type="button" aria-pressed={composition.mute.sound} onClick={() => store().toggleMute('sound')}>Mute</button>
+              <button type="button" aria-pressed={isSoloed(composition.mute, 'sound')} onClick={() => store().toggleSolo('sound')}>Solo</button>
+            </div>
+          </section>
+        ) : tab === 'visual' || tab === 'sound' ? (
           <>
             <section className={styles.materialSection} aria-label={`${field} material`}>
               <div className={styles.materialLabel}>

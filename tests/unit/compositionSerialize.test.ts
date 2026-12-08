@@ -71,6 +71,22 @@ function catchError(fn: () => unknown): FileFormatError {
 }
 
 describe('composition files', () => {
+  it('preserves recorded sound choice, recording position, and sound trim', () => {
+    const composition = makeComposition();
+    composition.performance = {
+      origin: 'performance', sourceType: 'liveCamera', generatedVideoAssetId: 'recording-1',
+      studioSoundSource: 'recording', recordingStartSec: 2.5,
+    };
+    composition.timeline.clips = {
+      movement: { startSec: 0, endSec: 4, sourceStartSec: 0 },
+      visual: { startSec: 0, endSec: 4 },
+      sound: { startSec: 1, endSec: 4, sourceStartSec: 0.5 },
+    };
+    const restored = parseComposition(serializeComposition(composition));
+    expect(restored.performance.studioSoundSource).toBe('recording');
+    expect(restored.performance.recordingStartSec).toBe(2.5);
+    expect(restored.timeline.clips?.sound.sourceStartSec).toBe(0.5);
+  });
   it('preserves edited clip positions and trims', () => {
     const composition = makeComposition();
     composition.timeline.clips = {

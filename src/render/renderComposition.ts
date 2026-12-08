@@ -40,6 +40,10 @@ import {
   Output,
   Quality,
   StreamTarget,
+  ALL_FORMATS,
+  AudioBufferSink,
+  BlobSource,
+  Input,
   type Target,
 } from 'mediabunny';
 import { renderSoundOffline } from '../engine/audio/offline';
@@ -49,6 +53,8 @@ import { completeValues } from '../engine/propertyModel';
 import { soundSeed, visualRng, visualSeed } from '../engine/seeds';
 import { VisualRunner } from '../engine/visualRunner';
 import { downloadBlob, downloadText } from '../library/download';
+import { getMediaAsset } from '../library/mediaAssets';
+import { usesRecordedSound } from '../studio/recordedSound';
 import { getSoundMaterial, getVisualMaterial } from '../materials/registry';
 import type {
   PropertyValues,
@@ -257,6 +263,37 @@ async function renderSound(
 ): Promise<AudioBuffer | null> {
   const { composition, signature } = request;
   if (composition.mute.sound) return null;
+  if (usesRecordedSound(composition)) {
+    const id = composition.performance.generatedVideoAssetId;
+    const asset = id ? await getMediaAsset(id) : undefined;
+    if (!asset) throw new Error('The recorded performance audio is missing. Restore the recording or choose Sound Materials in Studio.');
+    const input = new Input({ source: new BlobSource(asset.blob), formats: ALL_FORMATS });
+    try {
+      const track = await input.getPrimaryAudioTrack();
+      if (!track || !(await track.canDecode())) throw new Error('This browser cannot decode the recorded performance audio.');
+      const context = new OfflineAudioContext(RENDER_CHANNELS, sampleCount, RENDER_SAMPLE_RATE);
+      const window = clipWindows(composition.timeline, compositionDuration(signature, composition.timeline)).sound;
+      const offset = window.startSec - (window.sourceStartSec ?? 0) + (composition.performance.recordingStartSec ?? 0);
+      const gate = context.createGain();
+      gate.gain.setValueAtTime(0, 0);
+      gate.gain.setValueAtTime(1, window.startSec);
+      gate.gain.setValueAtTime(0, window.endSec);
+      gate.connect(context.destination);
+      for await (const chunk of new AudioBufferSink(track).buffers()) {
+        throwIfCancelled(request.signal);
+        const start = offset + chunk.timestamp;
+        if (start >= window.endSec || start >= sampleCount / RENDER_SAMPLE_RATE) break;
+        const source = context.createBufferSource();
+        source.buffer = chunk.buffer;
+        source.connect(gate);
+        if (start >= 0) source.start(start);
+        else if (-start < chunk.buffer.duration) source.start(0, -start);
+      }
+      return await context.startRendering();
+    } finally {
+      input.dispose();
+    }
+  }
   const entry = resolveSound(request);
   const buffer = await renderSoundOffline({
     entry,
@@ -328,7 +365,7 @@ export async function renderComposition(request: RenderRequest): Promise<RenderR
     report('starting', 0);
     // Resolve the materials first, so a missing one fails before any work.
     const visualEntry = composition.mute.visual ? null : resolveVisual(request);
-    if (!composition.mute.sound) resolveSound(request);
+    if (!composition.mute.sound && !usesRecordedSound(composition)) resolveSound(request);
     const encoding = request.encoding ?? (await defaultEncoding());
     throwIfCancelled(signal);
 
@@ -439,7 +476,7 @@ export async function renderComposition(request: RenderRequest): Promise<RenderR
         codec: audio ? encoding.audioCodec : null,
         bitrate: audio ? encoding.audioBitrate : null,
         muted: composition.mute.sound,
-        normalized: normalize && !composition.mute.sound && audio !== null,
+        normalized: normalize && !composition.mute.sound && audio !== null && !usesRecordedSound(composition),
       },
       visualMuted: composition.mute.visual,
       warnings: [],
