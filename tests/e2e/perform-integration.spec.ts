@@ -76,3 +76,46 @@ test('live camera recording becomes an editable Library composition', async ({ p
   await expect(page.locator('video')).toHaveCount(2);
   expect(errors).toEqual([]);
 });
+
+test('Perform can center the live visual beside the camera preview', async ({ page }) => {
+  await page.goto('./#/perform');
+  await page.getByRole('button', { name: 'Enable Camera' }).click();
+  await page.getByRole('button', { name: /Start Performance/ }).click();
+  await expect(page.getByRole('button', { name: 'Record', exact: true })).toBeEnabled({
+    timeout: 30_000,
+  });
+  await page.getByRole('button', { name: 'Side by side' }).click();
+
+  const cameraPane = page.getByText('Camera', { exact: true });
+  const resultPane = page.getByText('Generated visual', { exact: true });
+  await expect(cameraPane).toBeVisible();
+  await expect(resultPane).toBeVisible();
+  await expect
+    .poll(() => page.locator('video').nth(1).evaluate((video) => (video as HTMLVideoElement).videoWidth))
+    .toBeGreaterThan(0);
+  const geometry = await page.evaluate(() => {
+    const host = document.querySelector('[class*="stagePanes"]')!;
+    const camera = host.querySelector('video')!;
+    const canvas = host.querySelector('canvas')!;
+    const hostRect = host.getBoundingClientRect();
+    const cameraRect = camera.parentElement!.getBoundingClientRect();
+    const canvasRect = canvas.getBoundingClientRect();
+    return {
+      host: { x: hostRect.x, width: hostRect.width },
+      camera: { x: cameraRect.x, width: cameraRect.width },
+      canvas: { x: canvasRect.x, width: canvasRect.width },
+      centerDelta: Math.abs(
+        canvasRect.x + canvasRect.width / 2 - (cameraRect.x + cameraRect.width + hostRect.width / 4),
+      ),
+    };
+  });
+  expect(geometry.camera.x).toBeLessThan(geometry.canvas.x);
+  expect(geometry.camera.width).toBeGreaterThan(0);
+  expect(geometry.canvas.width).toBeGreaterThan(0);
+  expect(geometry.centerDelta).toBeLessThan(3);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expect(page.getByText('Camera', { exact: true })).toBeVisible();
+  await expect(page.getByText('Generated visual', { exact: true })).toBeVisible();
+});

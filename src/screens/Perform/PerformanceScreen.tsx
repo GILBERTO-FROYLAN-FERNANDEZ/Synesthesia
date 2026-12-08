@@ -48,6 +48,7 @@ function clock(seconds: number): string {
 export function PerformanceScreen() {
   const session = getActivePerformance();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const compareVideoRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<LivePerformanceRuntime | null>(null);
   const motionListenerRef = useRef<LiveRecordingInput['onFrame']>(undefined);
@@ -88,6 +89,7 @@ export function PerformanceScreen() {
   const [showMovementZones, setShowMovementZones] = useState(true);
   const [activeRegion, setActiveRegion] = useState<number | null>(null);
   const [cameraAspect, setCameraAspect] = useState('16 / 9');
+  const [previewMode, setPreviewMode] = useState<'result' | 'compare'>('result');
   const [busy, setBusy] = useState(false);
   const [runtimeReady, setRuntimeReady] = useState(false);
   const [recordingOverlay, setRecordingOverlay] = useState<HTMLDivElement | null>(null);
@@ -112,6 +114,17 @@ export function PerformanceScreen() {
     },
   }), [session?.stream]);
   const soundPreview = useManualSound(settings.volume * 100, settings.muted, 1, settings.soundProperties);
+
+  useEffect(() => {
+    const video = compareVideoRef.current;
+    if (!video || !session) return;
+    video.srcObject = session.stream;
+    void video.play().catch(() => undefined);
+    return () => {
+      video.pause();
+      video.srcObject = null;
+    };
+  }, [session, previewMode]);
 
   useEffect(() => {
     if (abandonTimerRef.current !== null) {
@@ -559,6 +572,22 @@ export function PerformanceScreen() {
               <small>{getVisualMaterial(settings.visualId)?.meta.name} visual · {gridMode ? 'Movement Notes' : `${getSoundMaterial(settings.soundId)?.meta.name} sound`}</small>
             </div>
             <div className={styles.stageActions}>
+              <div className={styles.previewModes} role="group" aria-label="Live preview view">
+                <button
+                  type="button"
+                  aria-pressed={previewMode === 'result'}
+                  onClick={() => setPreviewMode('result')}
+                >
+                  Result
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={previewMode === 'compare'}
+                  onClick={() => setPreviewMode('compare')}
+                >
+                  Side by side
+                </button>
+              </div>
               <button
                 type="button"
                 className={`${styles.openInspector} ${inspectorOpen ? styles.openInspectorHidden : ''}`}
@@ -572,10 +601,25 @@ export function PerformanceScreen() {
               <span className={styles.stageLive}><i aria-hidden="true" />{videoState === 'recording' ? 'Recording' : 'Live'}</span>
             </div>
           </div>
-          <div ref={stageRef} className={styles.canvasHost}><div ref={setRecordingOverlay} className={styles.recordingOverlay} /></div>
-          <div className={styles.stageLabel}>
-            {getVisualMaterial(settings.visualId)?.meta.name} · {gridMode ? 'Movement Notes' : getSoundMaterial(settings.soundId)?.meta.name}
+          <div className={`${styles.stagePanes} ${previewMode === 'compare' ? styles.stageCompare : ''}`}>
+            {previewMode === 'compare' ? (
+              <div className={styles.compareCamera}>
+                <video ref={compareVideoRef} autoPlay muted playsInline />
+                <span className={styles.paneLabel}>Camera</span>
+              </div>
+            ) : null}
+            <div ref={stageRef} className={styles.canvasHost}>
+              <div ref={setRecordingOverlay} className={styles.recordingOverlay} />
+              {previewMode === 'compare' ? (
+                <span className={styles.paneLabel}>Generated visual</span>
+              ) : null}
+            </div>
           </div>
+          {previewMode === 'result' ? (
+            <div className={styles.stageLabel}>
+              {getVisualMaterial(settings.visualId)?.meta.name} · {gridMode ? 'Movement Notes' : getSoundMaterial(settings.soundId)?.meta.name}
+            </div>
+          ) : null}
         </div>
         <aside
           id="perform-material-inspector"
