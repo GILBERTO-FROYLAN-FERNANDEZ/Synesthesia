@@ -111,10 +111,10 @@ test('visual controls are visible by default and the inspector gives space back 
   await brightness.focus();
   await brightness.press('ArrowRight');
   await expect(brightness).toHaveAttribute('aria-valuenow', '0.51');
-  await page.getByRole('button', { name: 'Hide material controls' }).click();
+  await page.getByRole('button', { name: 'Collapse panel' }).click();
   await expect(page.getByRole('heading', { name: 'Visual material' })).toHaveCount(0);
   await expect.poll(async () => (await stage.boundingBox())?.width ?? 0).toBeGreaterThan(before + 100);
-  await page.getByRole('button', { name: 'Show visual controls' }).click();
+  await page.getByRole('button', { name: 'Expand panel' }).click();
   await expect(page.getByRole('heading', { name: 'Visual material' })).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Brightness' })).toHaveAttribute('aria-valuenow', '0.51');
 });

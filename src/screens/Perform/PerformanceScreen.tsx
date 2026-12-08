@@ -48,6 +48,7 @@ function clock(seconds: number): string {
 export function PerformanceScreen() {
   const session = getActivePerformance();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const compareVideoRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<LivePerformanceRuntime | null>(null);
   const motionListenerRef = useRef<LiveRecordingInput['onFrame']>(undefined);
@@ -88,6 +89,7 @@ export function PerformanceScreen() {
   const [showMovementZones, setShowMovementZones] = useState(true);
   const [activeRegion, setActiveRegion] = useState<number | null>(null);
   const [cameraAspect, setCameraAspect] = useState('16 / 9');
+  const [previewMode, setPreviewMode] = useState<'result' | 'compare'>('result');
   const [busy, setBusy] = useState(false);
   const [runtimeReady, setRuntimeReady] = useState(false);
   const [recordingOverlay, setRecordingOverlay] = useState<HTMLDivElement | null>(null);
@@ -112,6 +114,17 @@ export function PerformanceScreen() {
     },
   }), [session?.stream]);
   const soundPreview = useManualSound(settings.volume * 100, settings.muted, 1, settings.soundProperties);
+
+  useEffect(() => {
+    const video = compareVideoRef.current;
+    if (!video || !session) return;
+    video.srcObject = session.stream;
+    void video.play().catch(() => undefined);
+    return () => {
+      video.pause();
+      video.srcObject = null;
+    };
+  }, [session]);
 
   useEffect(() => {
     if (abandonTimerRef.current !== null) {
@@ -497,6 +510,10 @@ export function PerformanceScreen() {
             <span className={styles.eyebrow}>Movement source</span>
             <h2>Live camera</h2>
           </div>
+          <div className={styles.previewModes} role="group" aria-label="Live preview view">
+            <button type="button" aria-pressed={previewMode === 'result'} onClick={() => setPreviewMode('result')}>Visual only</button>
+            <button type="button" aria-pressed={previewMode === 'compare'} onClick={() => setPreviewMode('compare')}>Side by side</button>
+          </div>
           <div className={styles.camera} style={{ aspectRatio: cameraAspect }}>
             <video
               ref={videoRef}
@@ -559,6 +576,7 @@ export function PerformanceScreen() {
               <small>{getVisualMaterial(settings.visualId)?.meta.name} visual · {gridMode ? 'Movement Notes' : `${getSoundMaterial(settings.soundId)?.meta.name} sound`}</small>
             </div>
             <div className={styles.stageActions}>
+              <span className={styles.stageLive}><i aria-hidden="true" />{videoState === 'recording' ? 'Recording' : 'Live'}</span>
               <button
                 type="button"
                 className={`${styles.openInspector} ${inspectorOpen ? styles.openInspectorHidden : ''}`}
@@ -567,15 +585,25 @@ export function PerformanceScreen() {
                 aria-expanded={inspectorOpen}
                 inert={inspectorOpen}
               >
-                Show visual controls
+                Expand panel ›
               </button>
-              <span className={styles.stageLive}><i aria-hidden="true" />{videoState === 'recording' ? 'Recording' : 'Live'}</span>
             </div>
           </div>
-          <div ref={stageRef} className={styles.canvasHost}><div ref={setRecordingOverlay} className={styles.recordingOverlay} /></div>
-          <div className={styles.stageLabel}>
-            {getVisualMaterial(settings.visualId)?.meta.name} · {gridMode ? 'Movement Notes' : getSoundMaterial(settings.soundId)?.meta.name}
+          <div className={`${styles.stagePanes} ${previewMode === 'compare' ? styles.stageCompare : ''}`}>
+            <div className={styles.compareCamera} aria-hidden={previewMode !== 'compare'}>
+              <video ref={compareVideoRef} autoPlay muted playsInline />
+              <span className={styles.paneLabel}>Camera</span>
+            </div>
+            <div ref={stageRef} className={styles.canvasHost}>
+              <div ref={setRecordingOverlay} className={styles.recordingOverlay} />
+              <span className={styles.paneLabel} aria-hidden={previewMode !== 'compare'}>Generated visual</span>
+            </div>
           </div>
+          {previewMode === 'result' ? (
+            <div className={styles.stageLabel}>
+              {getVisualMaterial(settings.visualId)?.meta.name} · {gridMode ? 'Movement Notes' : getSoundMaterial(settings.soundId)?.meta.name}
+            </div>
+          ) : null}
         </div>
         <aside
           id="perform-material-inspector"
@@ -586,7 +614,7 @@ export function PerformanceScreen() {
         >
           <div className={styles.inspectorHeading}>
             <div><span className={styles.eyebrow}>Selected {editingVisual ? 'visual' : 'sound'} layer</span><h2>{editingVisual ? 'Visual material' : 'Sound material'}</h2></div>
-            <button type="button" className={styles.collapseInspector} onClick={() => setInspectorOpen(false)} aria-label="Hide material controls" title="Hide material controls">Hide panel ‹</button>
+            <button type="button" className={styles.collapseInspector} onClick={() => setInspectorOpen(false)} aria-label="Collapse panel" title="Collapse material controls">Collapse panel ‹</button>
           </div>
           <div className={styles.trackingControls}>
             <Toggle
