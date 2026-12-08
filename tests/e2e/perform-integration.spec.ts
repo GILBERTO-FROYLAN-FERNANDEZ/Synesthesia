@@ -139,8 +139,8 @@ test('Perform can center the live visual beside the camera preview', async ({ pa
   expect(geometry.camera.width).toBeGreaterThan(0);
   expect(geometry.canvas.width).toBeGreaterThan(0);
   expect(geometry.centerDelta).toBeLessThan(3);
-  await page.getByRole('button', { name: 'Result', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Result', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Visual only', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Visual only', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Side by side' }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });

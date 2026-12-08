@@ -511,7 +511,7 @@ export function PerformanceScreen() {
             <h2>Live camera</h2>
           </div>
           <div className={styles.previewModes} role="group" aria-label="Live preview view">
-            <button type="button" aria-pressed={previewMode === 'result'} onClick={() => setPreviewMode('result')}>Result</button>
+            <button type="button" aria-pressed={previewMode === 'result'} onClick={() => setPreviewMode('result')}>Visual only</button>
             <button type="button" aria-pressed={previewMode === 'compare'} onClick={() => setPreviewMode('compare')}>Side by side</button>
           </div>
           <div className={styles.camera} style={{ aspectRatio: cameraAspect }}>
