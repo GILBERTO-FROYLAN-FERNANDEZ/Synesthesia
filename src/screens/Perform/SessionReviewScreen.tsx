@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { createComposition } from '../../engine/compositionFactory';
 import { DEFAULT_RENDER_SETTINGS, type Composition } from '../../engine/composition';
@@ -20,11 +20,12 @@ import {
   type CompletedPerformanceSession,
 } from './liveSession';
 import styles from './SessionReviewScreen.module.css';
+import { useVideoBlob } from './useVideoBlob';
 
 function RecordingPreview({ part, label }: { part: NonNullable<CompletedPerformanceSession['generated']>; label: string }) {
-  const url = useMemo(() => URL.createObjectURL(part.blob), [part.blob]);
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  return <div className={styles.preview}><h3>{label}</h3><video src={url} controls playsInline /></div>;
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useVideoBlob(videoRef, part.blob);
+  return <div className={styles.preview}><h3>{label}</h3><video ref={videoRef} controls playsInline preload="metadata" /></div>;
 }
 
 export function SessionReviewScreen() {

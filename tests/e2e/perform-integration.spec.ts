@@ -43,6 +43,13 @@ test('live camera recording becomes an editable Library composition', async ({ p
 
   await expect(page.getByText('Session Review', { exact: true })).toBeVisible();
   await expect(page.getByText(/real camera-derived frames/)).toBeVisible();
+  const reviewVideos = page.locator('video');
+  await expect(reviewVideos).toHaveCount(2);
+  for (let i = 0; i < 2; i++) {
+    await expect.poll(() => reviewVideos.nth(i).evaluate((video) => (video as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(2);
+    await reviewVideos.nth(i).evaluate((video) => (video as HTMLVideoElement).play());
+    await expect.poll(() => reviewVideos.nth(i).evaluate((video) => (video as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
+  }
   await page.getByRole('button', { name: 'Save as Composition' }).click();
   await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
   const compositions = page.getByRole('list', { name: 'Compositions' });
@@ -75,6 +82,32 @@ test('live camera recording becomes an editable Library composition', async ({ p
   await page.getByRole('button', { name: 'Original', exact: true }).click();
   await expect(page.locator('video')).toHaveCount(2);
   expect(errors).toEqual([]);
+});
+
+test('recorded videos load and play in Session Review', async ({ page }) => {
+  await page.goto('./#/perform');
+  await page.getByRole('button', { name: 'Enable Camera' }).click();
+  await page.getByRole('button', { name: /Start Performance/ }).click();
+  await page.getByRole('button', { name: 'Record', exact: true }).click();
+  await page.getByRole('button', { name: /Record Performance/ }).click();
+  await page.getByRole('checkbox', { name: /Record original camera separately/ }).check();
+  await page.getByRole('button', { name: 'Start recording' }).click();
+  await page.waitForTimeout(2000);
+  await page.getByRole('button', { name: 'Review & Save' }).click();
+  await expect(page.getByText('Session Review', { exact: true })).toBeVisible();
+  const videos = page.locator('video');
+  await expect(videos).toHaveCount(2);
+  for (let i = 0; i < 2; i++) {
+    await expect.poll(() => videos.nth(i).evaluate((video) => (video as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(2);
+    await videos.nth(i).evaluate((video) => (video as HTMLVideoElement).play());
+    await expect.poll(() => videos.nth(i).evaluate((video) => (video as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
+  }
+  await page.getByRole('button', { name: 'Save as Composition' }).click();
+  await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
+  const compositions = page.getByRole('list', { name: 'Compositions' });
+  await compositions.getByRole('button', { name: /^More actions for / }).click();
+  await page.getByRole('menuitem', { name: 'Play generated recording' }).click();
+  await expect.poll(() => page.locator('video').evaluate((video) => (video as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(2);
 });
 
 test('Perform can center the live visual beside the camera preview', async ({ page }) => {
